@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - صعود وتشابك احترافي</title>
+    <title>محرر قصص النقاط - حركة سريعة ومنع تداخل الأسماء</title>
     <style>
         :root {
             --bg: #07090e;
@@ -84,7 +84,7 @@
         .btn-danger { background: #ef4444; color: #fff; }
 
         #editor-panel {
-            height: 46dvh;
+            height: 47dvh;
             background: var(--panel);
             border-top: 1px solid var(--border);
             display: flex;
@@ -168,6 +168,10 @@
             border-radius: 6px;
             font-size: 12px;
         }
+        .input-group input:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
         #export-overlay {
             display: none;
             position: fixed;
@@ -231,8 +235,8 @@
 </div>
 
 <script>
-    const STORAGE_KEY = 'dot_story_editor_projects_v2';
-    const ACTIVE_KEY = 'dot_story_editor_active_id_v2';
+    const STORAGE_KEY = 'dot_story_editor_projects_v3';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v3';
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -262,12 +266,12 @@
     let currentTime = 0;
     let lastTimestamp = 0;
 
-    // نجوم خلفية صغيرة وهادئة جداً لاتشوش الرؤية وتتحرك ببطء للأعلى
+    // نجوم خلفية صغيرة وهادئة تتحرك للأعلى
     const bgStars = Array.from({ length: 55 }, (_, i) => ({
         x: ((i * 197 + 73) % 1000) / 1000 * RENDER_W,
         yBase: ((i * 283 + 41) % 1000) / 1000 * RENDER_H,
         size: 1.2 + (i % 2) * 0.8,
-        speed: 14 + (i % 5) * 4,
+        speed: 16 + (i % 5) * 4,
         alpha: 0.08 + (i % 4) * 0.035,
         phase: i * 0.7
     }));
@@ -284,29 +288,50 @@
                 name: "الجد",
                 color: "#38bdf8",
                 spawnTime: 0.5,
-                deathTime: 11.5,
-                xOffset: -90,
+                fate: "star",       // "alive" = يبقى حياً | "star" = يصعد كنجمة | "exit" = يخرج من الشاشة
+                eventTime: 11.5,
+                exitSide: "right",
+                xOffset: -110,
                 parentId: null
             },
             {
                 id: 2,
                 name: "الجدة",
                 color: "#f472b6",
-                spawnTime: 2.2,
-                deathTime: 14.5,
-                xOffset: 90,
+                spawnTime: 2.0,
+                fate: "star",
+                eventTime: 14.5,
+                exitSide: "left",
+                xOffset: 110,
                 parentId: null
             },
             {
                 id: 3,
                 name: "الابن",
                 color: "#4ade80",
-                spawnTime: 6.0,
-                deathTime: 99,
+                spawnTime: 5.5,
+                fate: "alive",
+                eventTime: 15.0,
+                exitSide: "right",
                 xOffset: 0,
                 parentId: 1
             }
         ];
+    }
+
+    function normalizeNode(n) {
+        // توافق مع المشاريع القديمة إن وجدت
+        if (!n.fate) {
+            if (n.deathTime && n.deathTime < 90) {
+                n.fate = "star";
+                n.eventTime = n.deathTime;
+            } else {
+                n.fate = "alive";
+                n.eventTime = 15;
+            }
+        }
+        if (!n.exitSide) n.exitSide = "right";
+        return n;
     }
 
     function loadProjects() {
@@ -315,6 +340,9 @@
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
+                    parsed.forEach(p => {
+                        p.nodes = (p.nodes || []).map(normalizeNode);
+                    });
                     return parsed;
                 }
             }
@@ -434,61 +462,75 @@
         syncProjectUI();
     });
 
-    // حساب موقع كل نقطة على المحور الرأسي (الصعود من الأسفل إلى الأعلى)
-    // ملاحظة: حساب الموقع لا يعتمد على الذيل لتجنب أي تكرار لانهائي
+    // حساب موقع كل نقطة على المحور الرأسي مع حركة ميلان أسرع وتوزيع ذكي يمنع التداخل
     function getNodeState(node, t, visited = new Set()) {
         if (t < node.spawnTime) return null;
         if (visited.has(node.id)) return null;
         visited.add(node.id);
 
         const nodes = getActiveProject().nodes;
+        const nodeIndex = nodes.findIndex(n => n.id === node.id);
+        const totalNodes = Math.max(1, nodes.length);
+
         const centerX = RENDER_W * 0.5;
-        const activeY = RENDER_H * 0.62; // مستوى الصعود الرئيسي للخيوط النشطة
-        const starSkyY = RENDER_H * 0.16 + ((node.id * 53) % 150);
+        const activeY = RENDER_H * 0.62;
+        const starSkyY = RENDER_H * 0.16 + ((nodeIndex * 58) % 165);
 
-        // حركة التموج والتشابك الناعم بين الخيوط
-        const weaveFreq = 0.85 + ((node.id % 5) * 0.14);
-        const weaveAmp = 24 + ((node.id % 4) * 9);
-        const weaveX = Math.sin(t * weaveFreq + node.id * 1.7) * weaveAmp;
+        // سرعة ميلان وتموج أسرع وأكثر حيوية (مضاعفة التردد والسعة)
+        const weaveFreq = 2.1 + ((nodeIndex % 5) * 0.35);
+        const weaveAmp = 48 + ((nodeIndex % 3) * 14);
+        const weaveX = Math.sin(t * weaveFreq + nodeIndex * 1.9) * weaveAmp;
 
-        let x = centerX + (node.xOffset * 2.2) + weaveX;
+        // توزيع أفقي يضمن تباعد النقاط حتى لو كانت xOffset متشابهة
+        const spreadSlot = (nodeIndex - (totalNodes - 1) / 2) * 95;
+        const baseX = centerX + (node.xOffset * 1.6) + spreadSlot * 0.55;
+
+        let x = baseX + weaveX;
         let y = activeY;
 
-        // إذا كان ابناً، يبدأ من نقطة الأب لحظة ولادته ويتشابك ضمن الحزمة المركزية بسلاسة
         if (node.parentId) {
             const parent = nodes.find(n => n.id == node.parentId);
             if (parent) {
                 const age = Math.max(0, t - node.spawnTime);
-                const splitEase = smoothstep(0, 1.8, age);
-                // يتقارب الأبناء نحو حزمة متشابكة يصعب تمييز كل خيط فيها بوضوح
-                const tangleX = Math.sin(t * 1.9 + node.id * 2.3) * 38 + (node.xOffset * 0.45);
-                const targetX = centerX + tangleX;
-
+                const splitEase = smoothstep(0, 1.3, age);
+                // يتشابك الابن بسرعة مع الحزمة مع الحفاظ على مسافة أمان بصرية
+                const targetX = baseX + Math.sin(t * 2.6 + nodeIndex * 2.1) * 58;
                 const parentState = getNodeState(parent, node.spawnTime, new Set(visited));
                 const startX = parentState ? parentState.x : centerX;
                 x = startX + (targetX - startX) * splitEase;
             }
         } else {
-            // دخول سلس من الأسفل عند الظهور
             const entryAge = Math.max(0, t - node.spawnTime);
-            const entryEase = smoothstep(0, 1.6, entryAge);
+            const entryEase = smoothstep(0, 1.3, entryAge);
             const startY = RENDER_H * 0.96;
             y = startY + (activeY - startY) * entryEase;
         }
 
-        // حالة انتهاء المسار والصعود كـ نجمة: الذيل ينقطع وتصعد النقطة للأعلى وتستقر كنجمة
         let isStar = false;
         let starProgress = 0;
+        let isExited = false;
+        let exitProgress = 0;
 
-        if (t >= node.deathTime) {
+        // 1. حالة الصعود كـ نجمة
+        if (node.fate === 'star' && t >= node.eventTime) {
             isStar = true;
-            const deathAge = Math.max(0, t - node.deathTime);
-            starProgress = smoothstep(0, 2.4, deathAge);
+            const deathAge = Math.max(0, t - node.eventTime);
+            starProgress = smoothstep(0, 2.0, deathAge);
             y = activeY + (starSkyY - activeY) * starProgress;
-            x = x + Math.sin(deathAge * 1.4 + node.id) * 28 * (1 - starProgress * 0.6);
+            x = x + Math.sin(deathAge * 2.2 + nodeIndex) * 35 * (1 - starProgress * 0.5);
         }
 
-        return { x, y, isStar, starProgress };
+        // 2. حالة الخروج من طرف الشاشة دون موت
+        if (node.fate === 'exit' && t >= node.eventTime) {
+            isExited = true;
+            const exitAge = Math.max(0, t - node.eventTime);
+            exitProgress = smoothstep(0, 2.2, exitAge);
+            const targetOutX = node.exitSide === 'left' ? -180 : RENDER_W + 180;
+            x = x + (targetOutX - x) * exitProgress;
+            y = y - (exitProgress * 140); // يميل صعوداً نحو طرف الشاشة بسلاسة
+        }
+
+        return { x, y, isStar, starProgress, isExited, exitProgress };
     }
 
     function drawStar(cx, cy, spikes, outerRadius, innerRadius, color, alpha) {
@@ -513,6 +555,54 @@
         ctx.restore();
     }
 
+    // خوارزمية منع تداخل الأسماء (Label Collision Avoidance)
+    function computeNonOverlappingLabels(items) {
+        ctx.font = "bold 30px system-ui, sans-serif";
+        const boxes = items.map(item => {
+            const textW = ctx.measureText(item.name).width + 26;
+            const textH = 38;
+            return {
+                ...item,
+                labelX: item.x,
+                labelY: item.y - 34,
+                w: textW,
+                h: textH
+            };
+        });
+
+        // ترتيب من الأعلى للأسفل لمعالجة أي تقارب
+        boxes.sort((a, b) => a.labelY - b.labelY);
+
+        for (let iter = 0; iter < 5; iter++) {
+            for (let i = 0; i < boxes.length; i++) {
+                for (let j = i + 1; j < boxes.length; j++) {
+                    const a = boxes[i];
+                    const b = boxes[j];
+                    const overlapX = Math.abs(a.labelX - b.labelX) < (a.w + b.w) * 0.52;
+                    const overlapY = Math.abs(a.labelY - b.labelY) < (a.h + b.h) * 0.55;
+                    if (overlapX && overlapY) {
+                        // إزاحة رأسية وأفقية متعاكسة لإبقاء الاسمين مقروئين بوضوح
+                        const pushY = ((a.h + b.h) * 0.55 - Math.abs(a.labelY - b.labelY)) * 0.55 + 4;
+                        a.labelY -= pushY;
+                        b.labelY += pushY;
+
+                        const dirX = a.labelX <= b.labelX ? -1 : 1;
+                        a.labelX += dirX * 14;
+                        b.labelX -= dirX * 14;
+                    }
+                }
+            }
+        }
+
+        // إبقاء الأسماء داخل حدود الشاشة الأفقية
+        boxes.forEach(b => {
+            const halfW = b.w * 0.5 + 12;
+            b.labelX = Math.max(halfW, Math.min(RENDER_W - halfW, b.labelX));
+        });
+
+        return boxes;
+    }
+
     function render() {
         const nodes = getActiveProject().nodes;
 
@@ -523,10 +613,10 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, RENDER_W, RENDER_H);
 
-        // 1. خلفية نجوم صغيرة جداً وهادئة تتحرك للأعلى دون تشويش
+        // 1. خلفية نجوم صغيرة جداً وهادئة تتحرك للأعلى
         bgStars.forEach(s => {
             const sy = ((s.yBase - currentTime * s.speed * 18) % RENDER_H + RENDER_H) % RENDER_H;
-            const sx = s.x + Math.sin(currentTime * 0.6 + s.phase) * 8;
+            const sx = s.x + Math.sin(currentTime * 0.8 + s.phase) * 10;
             const pulse = s.alpha * (0.75 + 0.25 * Math.sin(currentTime * 2 + s.phase));
             ctx.fillStyle = `rgba(226, 232, 240, ${pulse.toFixed(3)})`;
             ctx.beginPath();
@@ -534,26 +624,29 @@
             ctx.fill();
         });
 
-        // 2. رسم الخيوط الصاعدة والنقاط/النجوم
+        const visibleLabels = [];
+
+        // 2. رسم الخيوط الصاعدة والنقاط
         nodes.forEach(node => {
             const currentState = getNodeState(node, currentTime);
             if (!currentState) return;
 
-            // الذيل يمتد للأسفل لأن الحركة صاعدة للأعلى، وينقطع بسلاسة عند وقت التحول لنجمة
+            // الذيل ينقطع فقط إذا تحول لنجمة؛ أما إذا بقي حياً أو خرج من الشاشة فيستمر ذيله بسلاسة
             const trailDuration = 3.2;
-            const trailEndT = Math.min(currentTime, node.deathTime);
+            const trailEndT = (node.fate === 'star')
+                ? Math.min(currentTime, node.eventTime)
+                : currentTime;
             const trailStartT = Math.max(node.spawnTime, trailEndT - trailDuration);
 
             if (trailEndT > trailStartT) {
                 const points = [];
-                const steps = 48;
+                const steps = 52;
                 for (let i = 0; i <= steps; i++) {
                     const ratio = i / steps;
                     const sampleT = trailStartT + (trailEndT - trailStartT) * ratio;
                     const pastState = getNodeState(node, sampleT);
                     if (pastState) {
-                        // كلما كان sampleT أقدم، يكون الموقع أسفل النقطة الحالية ليعطي إحساس الصعود
-                        const ageOffset = (trailEndT - sampleT) * 210;
+                        const ageOffset = (trailEndT - sampleT) * 230;
                         points.push({
                             x: pastState.x,
                             y: pastState.y + ageOffset
@@ -590,27 +683,30 @@
                 }
             }
 
-            // رسم النقطة أو النجمة والاسم
-            ctx.font = "bold 32px system-ui, sans-serif";
-            ctx.textAlign = "center";
-
+            // رسم النقطة أو النجمة
             if (!currentState.isStar) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(currentState.x, currentState.y, 15, 0, Math.PI * 2);
-                ctx.fillStyle = "#ffffff";
-                ctx.shadowColor = node.color;
-                ctx.shadowBlur = 32;
-                ctx.fill();
-                ctx.restore();
+                if (currentState.x > -60 && currentState.x < RENDER_W + 60) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(currentState.x, currentState.y, 15, 0, Math.PI * 2);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.shadowColor = node.color;
+                    ctx.shadowBlur = 32;
+                    ctx.fill();
+                    ctx.restore();
 
-                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-                ctx.fillText(node.name, currentState.x, currentState.y - 32);
+                    visibleLabels.push({
+                        x: currentState.x,
+                        y: currentState.y,
+                        name: node.name,
+                        color: node.color,
+                        isStar: false
+                    });
+                }
             } else {
                 const outerR = 11 + currentState.starProgress * 14;
                 drawStar(currentState.x, currentState.y, 4, outerR, outerR * 0.42, node.color, 1);
 
-                // أثر خفيف يتلاشى لحظة انقطاع الذيل والصعود
                 if (currentState.starProgress < 0.75) {
                     const fade = 1 - currentState.starProgress / 0.75;
                     ctx.save();
@@ -624,9 +720,47 @@
                     ctx.restore();
                 }
 
-                ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-                ctx.fillText(node.name, currentState.x, currentState.y - 36);
+                visibleLabels.push({
+                    x: currentState.x,
+                    y: currentState.y,
+                    name: node.name,
+                    color: node.color,
+                    isStar: true
+                });
             }
+        });
+
+        // 3. رسم الأسماء بعد توزيعها ومنع تداخلها مع خط ربط خفيف إذا أُزيح الاسم
+        const resolvedLabels = computeNonOverlappingLabels(visibleLabels);
+        resolvedLabels.forEach(item => {
+            const dist = Math.hypot(item.labelX - item.x, item.labelY - (item.y - 34));
+            if (dist > 18) {
+                ctx.save();
+                ctx.strokeStyle = item.color + "55";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(item.x, item.y - 16);
+                ctx.lineTo(item.labelX, item.labelY + 10);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // خلفية شفافة ناعمة خلف الاسم لزيادة الوضوح فوق الخيوط
+            ctx.save();
+            ctx.font = "bold 30px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            const pillW = item.w - 10;
+            const pillH = 36;
+            ctx.fillStyle = "rgba(7, 11, 20, 0.68)";
+            ctx.beginPath();
+            ctx.roundRect(item.labelX - pillW / 2, item.labelY - pillH / 2, pillW, pillH, 10);
+            ctx.fill();
+
+            ctx.fillStyle = item.isStar ? "rgba(255, 255, 255, 0.85)" : "#ffffff";
+            ctx.fillText(item.name, item.labelX, item.labelY);
+            ctx.restore();
         });
     }
 
@@ -739,6 +873,10 @@
                 }
             });
 
+            const isAlive = node.fate === 'alive';
+            const isExit = node.fate === 'exit';
+            const eventLabel = isExit ? 'وقت الخروج (ثانية):' : 'وقت التحول لنجمة:';
+
             card.innerHTML = `
                 <div class="card-header">
                     <div style="display:flex; align-items:center; gap:6px;">
@@ -753,18 +891,33 @@
                         <input type="number" step="0.5" value="${node.spawnTime}" onchange="updateNode(${index}, 'spawnTime', parseFloat(this.value) || 0)">
                     </div>
                     <div class="input-group">
-                        <label>وقت التحول لنجمة:</label>
-                        <input type="number" step="0.5" value="${node.deathTime}" onchange="updateNode(${index}, 'deathTime', parseFloat(this.value) || 99)">
-                    </div>
-                    <div class="input-group">
-                        <label>المسار الأفقي (-140 لـ 140):</label>
-                        <input type="number" step="10" value="${node.xOffset}" onchange="updateNode(${index}, 'xOffset', parseFloat(this.value) || 0)">
-                    </div>
-                    <div class="input-group">
-                        <label>التفرع (الولادة):</label>
-                        <select onchange="updateNode(${index}, 'parentId', this.value ? parseInt(this.value) : null)">
-                            ${parentOptions}
+                        <label>مصير الشخصية:</label>
+                        <select onchange="updateNode(${index}, 'fate', this.value)">
+                            <option value="alive" ${node.fate === 'alive' ? 'selected' : ''}>يبقى حياً (مستمر)</option>
+                            <option value="star" ${node.fate === 'star' ? 'selected' : ''}>يصعد كنجمة (وفاة)</option>
+                            <option value="exit" ${node.fate === 'exit' ? 'selected' : ''}>يخرج من الشاشة</option>
                         </select>
+                    </div>
+                    <div class="input-group">
+                        <label>${eventLabel}</label>
+                        <input type="number" step="0.5" value="${node.eventTime}" ${isAlive ? 'disabled' : ''} onchange="updateNode(${index}, 'eventTime', parseFloat(this.value) || 12)">
+                    </div>
+                    <div class="input-group">
+                        <label>${isExit ? 'جهة الخروج:' : 'التفرع (الولادة):'}</label>
+                        ${isExit ? `
+                            <select onchange="updateNode(${index}, 'exitSide', this.value)">
+                                <option value="right" ${node.exitSide === 'right' ? 'selected' : ''}>يمين الشاشة ➡</option>
+                                <option value="left" ${node.exitSide === 'left' ? 'selected' : ''}>⬅ يسار الشاشة</option>
+                            </select>
+                        ` : `
+                            <select onchange="updateNode(${index}, 'parentId', this.value ? parseInt(this.value) : null)">
+                                ${parentOptions}
+                            </select>
+                        `}
+                    </div>
+                    <div class="input-group" style="grid-column: span 2;">
+                        <label>المسار الأفقي (-140 يسار لـ 140 يمين):</label>
+                        <input type="number" step="10" value="${node.xOffset}" onchange="updateNode(${index}, 'xOffset', parseFloat(this.value) || 0)">
                     </div>
                 </div>
             `;
@@ -786,7 +939,7 @@
                     }
                 });
             });
-        } else if (key === 'parentId') {
+        } else if (key === 'parentId' || key === 'fate') {
             renderEditorUI();
         }
         if (!isPlaying) render();
@@ -812,8 +965,10 @@
             name: "ابن",
             color: colors[proj.nodes.length % colors.length],
             spawnTime: parseFloat(currentTime.toFixed(1)),
-            deathTime: 99,
-            xOffset: ((Math.random() * 140 - 70) | 0),
+            fate: "alive",
+            eventTime: 15.0,
+            exitSide: "right",
+            xOffset: ((Math.random() * 160 - 80) | 0),
             parentId: proj.nodes.length > 0 ? proj.nodes[0].id : null
         });
         saveProjects(true);
