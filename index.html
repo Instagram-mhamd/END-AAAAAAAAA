@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط والنجوم</title>
+    <title>محرر قصص النقاط - تصدير HD</title>
     <style>
         :root {
-            --bg: #090b10;
-            --panel: #131722;
+            --bg: #07090e;
+            --panel: #111520;
             --accent: #38bdf8;
-            --text: #f1f5f9;
+            --success: #10b981;
+            --text: #f8fafc;
             --border: #1e293b;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -22,78 +23,77 @@
             overflow: hidden;
             user-select: none;
         }
-        /* منطقة العرض (Canvas) */
         #stage-container {
             position: relative;
             flex: 1;
             width: 100%;
-            background: radial-gradient(circle at center, #111625 0%, #06080c 100%);
+            background: #05070b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             overflow: hidden;
         }
+        /* الحفاظ على نسبة العرض الطولية 9:16 للفيديو */
         canvas {
-            display: block;
-            width: 100%;
             height: 100%;
+            aspect-ratio: 9 / 16;
+            max-width: 100%;
+            background: radial-gradient(circle at center, #0f1526 0%, #04060a 100%);
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
         }
-        /* شريط الوقت العلوي */
         #top-bar {
             position: absolute;
-            top: 12px;
-            left: 12px;
-            right: 12px;
+            top: 10px;
+            left: 10px;
+            right: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(19, 23, 34, 0.8);
+            background: rgba(17, 21, 32, 0.85);
             backdrop-filter: blur(8px);
-            padding: 8px 14px;
+            padding: 8px 12px;
             border-radius: 12px;
             border: 1px solid var(--border);
             z-index: 10;
         }
-        .time-display { font-variant-numeric: tabular-nums; font-weight: bold; color: var(--accent); }
+        .time-display { font-variant-numeric: tabular-nums; font-weight: bold; color: var(--accent); font-size: 13px; }
         .btn {
             background: var(--accent);
             color: #000;
             border: none;
-            padding: 6px 14px;
+            padding: 6px 12px;
             border-radius: 8px;
             font-weight: bold;
-            font-size: 14px;
+            font-size: 13px;
             cursor: pointer;
-            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
         }
-        .btn:active { transform: scale(0.95); }
-        .btn-secondary { background: #1e293b; color: var(--text); }
+        .btn:active { transform: scale(0.96); }
+        .btn-export { background: var(--success); color: #fff; }
         .btn-danger { background: #ef4444; color: #fff; }
 
-        /* لوحة التحكم السفلية للهاتف */
         #editor-panel {
-            height: 45dvh;
+            height: 44dvh;
             background: var(--panel);
             border-top: 1px solid var(--border);
             display: flex;
             flex-direction: column;
-            padding: 12px;
-            gap: 10px;
+            padding: 10px;
+            gap: 8px;
             z-index: 20;
         }
-        .timeline-scrubber {
+        .controls-row {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            font-size: 12px;
         }
         input[type="range"] {
             flex: 1;
             accent-color: var(--accent);
             height: 6px;
-            border-radius: 5px;
-        }
-        .tabs {
-            display: flex;
-            gap: 8px;
-            overflow-x: auto;
-            padding-bottom: 4px;
         }
         .card-list {
             flex: 1;
@@ -101,9 +101,10 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
+            padding-bottom: 10px;
         }
         .node-card {
-            background: #1a2030;
+            background: #181e2e;
             border: 1px solid var(--border);
             border-radius: 10px;
             padding: 10px;
@@ -116,18 +117,11 @@
             justify-content: space-between;
             align-items: center;
         }
-        .color-dot {
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-left: 6px;
-        }
         .grid-inputs {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 6px;
-            font-size: 12px;
+            font-size: 11px;
         }
         .input-group {
             display: flex;
@@ -135,33 +129,36 @@
             gap: 2px;
         }
         .input-group input, .input-group select {
-            background: #0f131d;
+            background: #0d111a;
             border: 1px solid #334155;
             color: #fff;
             padding: 5px;
             border-radius: 6px;
             font-size: 12px;
         }
-        /* وضع التصوير (إخفاء الواجهة لتسجيل الشاشة) */
-        body.recording-mode #editor-panel,
-        body.recording-mode #top-bar {
+        /* شاشة التحميل أثناء الرندر */
+        #export-overlay {
             display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 7, 11, 0.92);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            text-align: center;
+            padding: 20px;
         }
-        #exit-rec-btn {
-            display: none;
-            position: absolute;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255,255,255,0.15);
-            color: #fff;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            z-index: 50;
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(56, 189, 248, 0.2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
         }
-        body.recording-mode #exit-rec-btn { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
@@ -169,25 +166,29 @@
 <div id="stage-container">
     <div id="top-bar">
         <button class="btn" id="play-btn">▶ تشغيل</button>
-        <span class="time-display" id="time-label">0.0s / 20.0s</span>
-        <div style="display:flex; gap:6px;">
-            <button class="btn btn-secondary" id="rec-mode-btn">🎥 وضع التسجيل</button>
-        </div>
+        <span class="time-display" id="time-label">0.0s / 18.0s</span>
+        <button class="btn btn-export" id="export-btn">⬇ تصدير HD</button>
     </div>
     <canvas id="canvas"></canvas>
-    <button id="exit-rec-btn">إظهار المحرر</button>
 </div>
 
 <div id="editor-panel">
-    <div class="timeline-scrubber">
-        <span style="font-size:12px;">الوقت:</span>
-        <input type="range" id="time-slider" min="0" max="20" step="0.1" value="0">
+    <div class="controls-row">
+        <span>الوقت:</span>
+        <input type="range" id="time-slider" min="0" max="18" step="0.1" value="0">
+        <span>المدة:</span>
+        <input type="number" id="duration-input" value="18" min="5" max="60" style="width:45px; background:#0d111a; color:#fff; border:1px solid #334155; border-radius:5px; padding:3px; text-align:center;">
         <button class="btn" id="add-node-btn">+ شخصية</button>
     </div>
 
-    <div class="card-list" id="nodes-container">
-        <!-- الكروت تضاف هنا ديناميكياً -->
-    </div>
+    <div class="card-list" id="nodes-container"></div>
+</div>
+
+<div id="export-overlay">
+    <div class="spinner"></div>
+    <h3 style="color:#fff;">جاري تصدير الفيديو بدقة 1080p...</h3>
+    <p id="export-progress" style="color:var(--accent); font-weight:bold;">0%</p>
+    <p style="color:#94a3b8; font-size:13px;">يرجى عدم إغلاق الصفحة حتى يكتمل الحفظ</p>
 </div>
 
 <script>
@@ -196,26 +197,34 @@
     const playBtn = document.getElementById('play-btn');
     const timeSlider = document.getElementById('time-slider');
     const timeLabel = document.getElementById('time-label');
+    const durationInput = document.getElementById('duration-input');
     const nodesContainer = document.getElementById('nodes-container');
     const addNodeBtn = document.getElementById('add-node-btn');
-    const recModeBtn = document.getElementById('rec-mode-btn');
-    const exitRecBtn = document.getElementById('exit-rec-btn');
+    const exportBtn = document.getElementById('export-btn');
+    const exportOverlay = document.getElementById('export-overlay');
+    const exportProgress = document.getElementById('export-progress');
 
-    let width, height;
+    // أبعاد الرندر الثابتة عالية الدقة (1080x1920 Full HD 9:16)
+    const RENDER_W = 1080;
+    const RENDER_H = 1920;
+    canvas.width = RENDER_W;
+    canvas.height = RENDER_H;
+
     let isPlaying = false;
+    let isExporting = false;
     let currentTime = 0;
-    const maxDuration = 20;
+    let maxDuration = 18;
     let lastTimestamp = 0;
 
-    // بيانات القصة الافتراضية (الجد، الجدة، والابن)
+    // بيانات الشخصيات
     let nodes = [
         {
             id: 1,
             name: "الجد",
             color: "#38bdf8",
-            spawnTime: 0,
-            deathTime: 13,
-            yOffset: -25, // المسار العمودي بالنسبة للمنتصف
+            spawnTime: 0.5,
+            deathTime: 11,
+            yOffset: -60,
             parentId: null,
             partnerId: 2,
             meetTime: 4
@@ -225,8 +234,8 @@
             name: "الجدة",
             color: "#f472b6",
             spawnTime: 2.5,
-            deathTime: 16,
-            yOffset: 25,
+            deathTime: 14.5,
+            yOffset: 60,
             parentId: null,
             partnerId: 1,
             meetTime: 4
@@ -235,87 +244,72 @@
             id: 3,
             name: "الابن",
             color: "#4ade80",
-            spawnTime: 7,
-            deathTime: 99, // لا يموت في المشهد
+            spawnTime: 6.5,
+            deathTime: 99,
             yOffset: 0,
-            parentId: 1, // يخرج من الجد
+            parentId: 1,
             partnerId: null,
             meetTime: 0
         }
     ];
 
-    function resize() {
-        const rect = canvas.parentElement.getBoundingClientRect();
-        width = canvas.width = rect.width * window.devicePixelRatio;
-        height = canvas.height = rect.height * window.devicePixelRatio;
-        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    // حساب موقع كل نقطة في أي لحظة زمنية t
+    // حساب موقع وحالة كل نقطة
     function getNodeState(node, t) {
         if (t < node.spawnTime) return null;
 
-        const screenW = width / window.devicePixelRatio;
-        const screenH = height / window.devicePixelRatio;
-        const centerX = screenW * 0.55; // النقطة تتقدم وتثبت قليلاً لليمين مع حركة الذيل
-        const centerY = screenH * 0.5;
+        const centerX = RENDER_W * 0.58;
+        const centerY = RENDER_H * 0.52;
 
         let x = centerX;
-        let y = centerY + node.yOffset;
+        let y = centerY + (node.yOffset * 2.5);
         let isStar = false;
         let starProgress = 0;
 
-        // إذا كان ابناً، يبدأ من موقع الأب لحظة ولادته ثم ينفصل لمساره
+        // تفرع الأبناء بسلاسة
         if (node.parentId) {
             const parent = nodes.find(n => n.id == node.parentId);
             if (parent) {
                 const age = t - node.spawnTime;
-                const transition = Math.min(1, age / 1.5); // سلاسة الانفصال خلال ثانية ونصف
+                const transition = Math.min(1, age / 1.5);
                 const ease = 1 - Math.pow(1 - transition, 3);
                 const parentState = getNodeState(parent, node.spawnTime);
                 const startY = parentState ? parentState.y : centerY;
-                y = startY + ( (centerY + node.yOffset) - startY ) * ease;
+                y = startY + ((centerY + node.yOffset * 2.5) - startY) * ease;
             }
         }
 
-        // إذا كان لديه شريك، يقتربان من بعضهما عند وقت اللقاء
+        // اقتراب الشريكين
         if (node.partnerId && t >= node.meetTime) {
             const meetProgress = Math.min(1, (t - node.meetTime) / 1.5);
             const ease = 1 - Math.pow(1 - meetProgress, 3);
-            const targetY = centerY + (node.yOffset * 0.35); // يمشيان بجانب بعضهما
+            const targetY = centerY + (node.yOffset * 0.85);
             y = y + (targetY - y) * ease;
         }
 
-        // حركة الدخول من اليسار إلى المنتصف
+        // دخول النقطة من اليسار
         const entryAge = t - node.spawnTime;
         if (entryAge < 2 && !node.parentId) {
             const entryEase = 1 - Math.pow(1 - (entryAge / 2), 3);
-            x = (centerX * 0.2) + (centerX * 0.8) * entryEase;
+            x = (centerX * 0.15) + (centerX * 0.85) * entryEase;
         }
 
-        // حالة الوفاة والصعود للسماء كـ نجمة
+        // لحظة الوفاة والتحول لنجمة
         if (t >= node.deathTime) {
             isStar = true;
             const deathAge = t - node.deathTime;
-            starProgress = Math.min(1, deathAge / 2.5);
-            const easeUp = 1 - Math.pow(1 - starProgress, 2);
+            starProgress = Math.min(1, deathAge / 2.2);
+            const easeUp = 1 - Math.pow(1 - starProgress, 2.5);
             
-            // الصعود للأعلى
-            const skyY = screenH * 0.12 + (node.id * 15 % 40);
+            const skyY = RENDER_H * 0.16 + ((node.id * 45) % 140);
             y = y + (skyY - y) * easeUp;
-            x = x - (deathAge * 12); // تراجع طفيف للخلف وكأن الكاميرا مستمرة بالمشي
+            x = x - (deathAge * 35);
         }
 
-        return { x, y, isStar, starProgress, alive: t < node.deathTime };
+        return { x, y, isStar, starProgress };
     }
 
-    // رسم نجمة متوهجة
     function drawStar(cx, cy, spikes, outerRadius, innerRadius, color, alpha) {
         let rot = Math.PI / 2 * 3;
-        let x = cx;
-        let y = cy;
         let step = Math.PI / spikes;
 
         ctx.save();
@@ -323,106 +317,120 @@
         ctx.beginPath();
         ctx.moveTo(cx, cy - outerRadius);
         for (let i = 0; i < spikes; i++) {
-            x = cx + Math.cos(rot) * outerRadius;
-            y = cy + Math.sin(rot) * outerRadius;
-            ctx.lineTo(x, y);
+            ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
             rot += step;
-
-            x = cx + Math.cos(rot) * innerRadius;
-            y = cy + Math.sin(rot) * innerRadius;
-            ctx.lineTo(x, y);
+            ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
             rot += step;
         }
-        ctx.lineTo(cx, cy - outerRadius);
         ctx.closePath();
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = "#ffffff";
         ctx.shadowColor = color;
-        ctx.shadowBlur = 15;
+        ctx.shadowBlur = 35;
         ctx.fill();
         ctx.restore();
     }
 
-    // حلقة الرسم الرئيسية
     function render() {
-        const screenW = width / window.devicePixelRatio;
-        const screenH = height / window.devicePixelRatio;
-        ctx.clearRect(0, 0, screenW, screenH);
+        // خلفية داكنة سينمائية
+        const bgGrad = ctx.createRadialGradient(RENDER_W/2, RENDER_H/2, 50, RENDER_W/2, RENDER_H/2, RENDER_H*0.7);
+        bgGrad.addColorStop(0, "#0f1629");
+        bgGrad.addColorStop(1, "#04060a");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, RENDER_W, RENDER_H);
 
-        // رسم نجوم خلفية خفيفة ثابتة
-        ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
-        for(let i=0; i<25; i++) {
-            const sx = (i * 97) % screenW;
-            const sy = (i * 53) % (screenH * 0.4);
-            ctx.fillRect(sx, sy, 1.5, 1.5);
+        // نجوم خلفية متلألئة
+        for(let i = 0; i < 45; i++) {
+            const sx = (i * 237) % RENDER_W;
+            const sy = (i * 139) % (RENDER_H * 0.45);
+            const twinkle = 0.2 + 0.3 * Math.sin(currentTime * 3 + i);
+            ctx.fillStyle = `rgba(255, 255, 255, ${twinkle})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (i % 2) + 1.5, 0, Math.PI * 2);
+            ctx.fill();
         }
 
         nodes.forEach(node => {
             const currentState = getNodeState(node, currentTime);
             if (!currentState) return;
 
-            // 1. رسم الذيل (Trail) عبر تتبع الماضي
-            const trailLength = 3.5; // طول الذيل بالثواني
-            const steps = 40;
-            ctx.beginPath();
-            let started = false;
-
-            // الذيل يتوقف عند لحظة الوفاة (ينقطع بسلاسة)
+            // 1. رسم الذيل المتوهج
+            const trailLength = 3.8;
+            const steps = 60;
             const trailEndT = Math.min(currentTime, node.deathTime);
             const trailStartT = Math.max(node.spawnTime, currentTime - trailLength);
 
             if (trailEndT > trailStartT) {
+                ctx.save();
+                ctx.beginPath();
+                let started = false;
+                let firstX = 0, lastX = 0;
+
                 for (let i = 0; i <= steps; i++) {
                     const ratio = i / steps;
                     const sampleT = trailStartT + (trailEndT - trailStartT) * ratio;
                     const pastState = getNodeState(node, sampleT);
                     if (pastState) {
-                        // إزاحة الذيل لليسار لإعطاء وهم الحركة المستمرة للأمام
                         const timeDiff = currentTime - sampleT;
-                        const drawX = pastState.x - (timeDiff * 65);
+                        const drawX = pastState.x - (timeDiff * 180);
                         if (!started) {
                             ctx.moveTo(drawX, pastState.y);
+                            firstX = drawX;
                             started = true;
                         } else {
                             ctx.lineTo(drawX, pastState.y);
                         }
+                        lastX = drawX;
                     }
                 }
-                const grad = ctx.createLinearGradient(currentState.x - 200, 0, currentState.x, 0);
+                const grad = ctx.createLinearGradient(firstX, 0, lastX, 0);
                 grad.addColorStop(0, "transparent");
                 grad.addColorStop(1, node.color);
                 
                 ctx.strokeStyle = grad;
-                ctx.lineWidth = 3.5;
+                ctx.lineWidth = 9;
                 ctx.lineCap = "round";
+                ctx.shadowColor = node.color;
+                ctx.shadowBlur = 20;
                 ctx.stroke();
+                ctx.restore();
             }
 
-            // 2. رسم النقطة أو النجمة
+            // 2. رسم النقطة أو النجمة والاسم
+            ctx.font = "bold 34px system-ui, sans-serif";
+            ctx.textAlign = "center";
+
             if (!currentState.isStar) {
-                // نقطة حية
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(currentState.x, currentState.y, 6, 0, Math.PI * 2);
+                ctx.arc(currentState.x, currentState.y, 16, 0, Math.PI * 2);
                 ctx.fillStyle = "#ffffff";
                 ctx.shadowColor = node.color;
-                ctx.shadowBlur = 15;
+                ctx.shadowBlur = 35;
                 ctx.fill();
                 ctx.restore();
 
-                // اسم الشخصية
-                ctx.fillStyle = "rgba(255,255,255,0.8)";
-                ctx.font = "12px system-ui";
-                ctx.textAlign = "center";
-                ctx.fillText(node.name, currentState.x, currentState.y - 14);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+                ctx.fillText(node.name, currentState.x, currentState.y - 36);
             } else {
-                // صعود وتحول لنجمة
-                const radius = 4 + currentState.starProgress * 4;
-                drawStar(currentState.x, currentState.y, 4, radius, radius * 0.4, node.color, 1);
-                
-                ctx.fillStyle = "rgba(255,255,255,0.6)";
-                ctx.font = "11px system-ui";
-                ctx.textAlign = "center";
-                ctx.fillText(node.name, currentState.x, currentState.y - 14);
+                const outerR = 12 + currentState.starProgress * 14;
+                drawStar(currentState.x, currentState.y, 4, outerR, outerR * 0.4, node.color, 1);
+
+                // جزيئات ضوئية تتناثر عند الصعود
+                if (currentState.starProgress < 0.8) {
+                    for (let p = 0; p < 5; p++) {
+                        const px = currentState.x + Math.sin(p * 2 + currentTime * 5) * 35;
+                        const py = currentState.y + (p * 18) + (currentState.starProgress * 40);
+                        ctx.fillStyle = node.color;
+                        ctx.globalAlpha = 1 - currentState.starProgress;
+                        ctx.beginPath();
+                        ctx.arc(px, py, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+                ctx.fillText(node.name, currentState.x, currentState.y - 40);
             }
         });
     }
@@ -432,29 +440,96 @@
         const dt = (timestamp - lastTimestamp) / 1000;
         lastTimestamp = timestamp;
 
-        if (isPlaying) {
+        if (isPlaying && !isExporting) {
             currentTime += dt;
             if (currentTime >= maxDuration) {
                 currentTime = 0;
                 isPlaying = false;
                 playBtn.textContent = "▶ تشغيل";
             }
-            timeSlider.value = currentTime;
-            timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration}s`;
+            updateTimeUI();
         }
 
-        render();
+        if (!isExporting) {
+            render();
+        }
         requestAnimationFrame(loop);
     }
 
-    // تحديث واجهة المحرر (الكروت)
+    function updateTimeUI() {
+        timeSlider.value = currentTime;
+        timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration.toFixed(1)}s`;
+    }
+
+    // محرك التصدير عالي الدقة (60fps - 12Mbps)
+    exportBtn.addEventListener('click', () => {
+        if (isExporting) return;
+        isPlaying = false;
+        isExporting = true;
+        currentTime = 0;
+        exportOverlay.style.display = 'flex';
+
+        const stream = canvas.captureStream(60);
+        // اختيار أفضل ترميز يدعمه المتصفح
+        const mimeTypes = [
+            'video/mp4;codecs=avc1',
+            'video/webm;codecs=vp9',
+            'video/webm'
+        ];
+        const selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+        
+        const recorder = new MediaRecorder(stream, {
+            mimeType: selectedMime,
+            videoBitsPerSecond: 12000000 // 12 Mbps لدقة فائقة بدون تشويش
+        });
+
+        const chunks = [];
+        recorder.ondataavailable = e => {
+            if (e.data.size > 0) chunks.push(e.data);
+        };
+
+        recorder.onstop = () => {
+            const blob = new Blob(chunks, { type: selectedMime || 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const ext = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+            a.href = url;
+            a.download = `story_1080p_${Date.now()}.${ext}`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            isExporting = false;
+            currentTime = 0;
+            updateTimeUI();
+            exportOverlay.style.display = 'none';
+        };
+
+        recorder.start();
+
+        const fps = 60;
+        const step = 1 / fps;
+        
+        function renderExportFrame() {
+            if (currentTime <= maxDuration) {
+                render();
+                const percent = Math.min(100, Math.round((currentTime / maxDuration) * 100));
+                exportProgress.textContent = `${percent}%`;
+                currentTime += step;
+                setTimeout(renderExportFrame, 1000 / fps);
+            } else {
+                recorder.stop();
+            }
+        }
+
+        renderExportFrame();
+    });
+
     function renderEditorUI() {
         nodesContainer.innerHTML = '';
         nodes.forEach((node, index) => {
             const card = document.createElement('div');
             card.className = 'node-card';
             
-            // خيارات الآباء
             let parentOptions = `<option value="">بداية مستقلة</option>`;
             nodes.forEach(n => {
                 if (n.id !== node.id) {
@@ -464,14 +539,11 @@
 
             card.innerHTML = `
                 <div class="card-header">
-                    <div>
-                        <span class="color-dot" style="background:${node.color}"></span>
-                        <input type="text" value="${node.name}" onchange="updateNode(${index}, 'name', this.value)" style="background:transparent; border:none; color:#fff; font-weight:bold; width:100px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <input type="color" value="${node.color}" onchange="updateNode(${index}, 'color', this.value)" style="width:24px; height:24px; border:none; background:none; cursor:pointer;">
+                        <input type="text" value="${node.name}" onchange="updateNode(${index}, 'name', this.value)" style="background:#0d111a; border:1px solid #334155; color:#fff; font-weight:bold; padding:4px 8px; border-radius:6px; width:110px;">
                     </div>
-                    <div>
-                        <input type="color" value="${node.color}" onchange="updateNode(${index}, 'color', this.value)" style="width:24px; height:24px; border:none; background:none;">
-                        <button class="btn btn-danger" style="padding:2px 8px; font-size:11px;" onclick="deleteNode(${index})">حذف</button>
-                    </div>
+                    <button class="btn btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteNode(${index})">حذف</button>
                 </div>
                 <div class="grid-inputs">
                     <div class="input-group">
@@ -483,8 +555,8 @@
                         <input type="number" step="0.5" value="${node.deathTime}" onchange="updateNode(${index}, 'deathTime', parseFloat(this.value))">
                     </div>
                     <div class="input-group">
-                        <label>المسار العمودي (-100 لـ 100):</label>
-                        <input type="number" step="5" value="${node.yOffset}" onchange="updateNode(${index}, 'yOffset', parseFloat(this.value))">
+                        <label>المسار العمودي (-150 لـ 150):</label>
+                        <input type="number" step="10" value="${node.yOffset}" onchange="updateNode(${index}, 'yOffset', parseFloat(this.value))">
                     </div>
                     <div class="input-group">
                         <label>التفرع (الولادة):</label>
@@ -513,11 +585,11 @@
         const colors = ["#fbbf24", "#a78bfa", "#34d399", "#fb7185", "#60a5fa"];
         nodes.push({
             id: Date.now(),
-            name: "شخصية جديدة",
+            name: "شخصية",
             color: colors[nodes.length % colors.length],
             spawnTime: parseFloat(currentTime.toFixed(1)),
             deathTime: 99,
-            yOffset: (Math.random() * 80 - 40) | 0,
+            yOffset: ((Math.random() * 160 - 80) | 0),
             parentId: null,
             partnerId: null,
             meetTime: 0
@@ -534,21 +606,15 @@
 
     timeSlider.addEventListener('input', (e) => {
         currentTime = parseFloat(e.target.value);
-        timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration}s`;
+        updateTimeUI();
         render();
     });
 
-    recModeBtn.addEventListener('click', () => {
-        document.body.classList.add('recording-mode');
-        currentTime = 0;
-        isPlaying = true;
-        lastTimestamp = performance.now();
-    });
-
-    exitRecBtn.addEventListener('click', () => {
-        document.body.classList.remove('recording-mode');
-        isPlaying = false;
-        playBtn.textContent = "▶ تشغيل";
+    durationInput.addEventListener('change', (e) => {
+        maxDuration = Math.max(5, Math.min(60, parseFloat(e.target.value) || 18));
+        timeSlider.max = maxDuration;
+        if (currentTime > maxDuration) currentTime = maxDuration;
+        updateTimeUI();
     });
 
     renderEditorUI();
