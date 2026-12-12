@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - تصدير HD</title>
+    <title>محرر قصص النقاط - مشاريع وحفظ تلقائي</title>
     <style>
         :root {
             --bg: #07090e;
             --panel: #111520;
             --accent: #38bdf8;
             --success: #10b981;
+            --warning: #f59e0b;
             --text: #f8fafc;
             --border: #1e293b;
         }
@@ -33,7 +34,6 @@
             justify-content: center;
             overflow: hidden;
         }
-        /* الحفاظ على نسبة العرض الطولية 9:16 للفيديو */
         canvas {
             height: 100%;
             aspect-ratio: 9 / 16;
@@ -43,51 +43,84 @@
         }
         #top-bar {
             position: absolute;
-            top: 10px;
-            left: 10px;
-            right: 10px;
+            top: 8px;
+            left: 8px;
+            right: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(17, 21, 32, 0.85);
+            background: rgba(17, 21, 32, 0.88);
             backdrop-filter: blur(8px);
-            padding: 8px 12px;
+            padding: 7px 10px;
             border-radius: 12px;
             border: 1px solid var(--border);
             z-index: 10;
+            gap: 6px;
         }
-        .time-display { font-variant-numeric: tabular-nums; font-weight: bold; color: var(--accent); font-size: 13px; }
+        .time-display {
+            font-variant-numeric: tabular-nums;
+            font-weight: bold;
+            color: var(--accent);
+            font-size: 12px;
+            white-space: nowrap;
+        }
         .btn {
             background: var(--accent);
             color: #000;
             border: none;
-            padding: 6px 12px;
+            padding: 6px 10px;
             border-radius: 8px;
             font-weight: bold;
-            font-size: 13px;
+            font-size: 12px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 4px;
+            white-space: nowrap;
         }
         .btn:active { transform: scale(0.96); }
         .btn-export { background: var(--success); color: #fff; }
+        .btn-warning { background: var(--warning); color: #000; }
         .btn-danger { background: #ef4444; color: #fff; }
+        .btn-muted { background: #1e293b; color: #e2e8f0; }
 
         #editor-panel {
-            height: 44dvh;
+            height: 46dvh;
             background: var(--panel);
             border-top: 1px solid var(--border);
             display: flex;
             flex-direction: column;
-            padding: 10px;
-            gap: 8px;
+            padding: 8px 10px;
+            gap: 7px;
             z-index: 20;
+        }
+        .project-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #0b0e16;
+            padding: 6px 8px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+        }
+        .project-bar select, .project-bar input {
+            background: #131826;
+            border: 1px solid #334155;
+            color: #fff;
+            padding: 5px 7px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .project-bar select { flex: 1; min-width: 0; }
+        .save-badge {
+            font-size: 11px;
+            color: var(--success);
+            white-space: nowrap;
         }
         .controls-row {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             font-size: 12px;
         }
         input[type="range"] {
@@ -101,16 +134,16 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            padding-bottom: 10px;
+            padding-bottom: 8px;
         }
         .node-card {
             background: #181e2e;
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 10px;
+            padding: 9px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
         .card-header {
             display: flex;
@@ -136,7 +169,6 @@
             border-radius: 6px;
             font-size: 12px;
         }
-        /* شاشة التحميل أثناء الرندر */
         #export-overlay {
             display: none;
             position: fixed;
@@ -173,6 +205,15 @@
 </div>
 
 <div id="editor-panel">
+    <!-- شريط إدارة المشاريع والحفظ التلقائي -->
+    <div class="project-bar">
+        <select id="project-select" title="اختر مشروعاً"></select>
+        <input type="text" id="project-name-input" placeholder="اسم المشروع" style="width:105px;">
+        <button class="btn btn-warning" id="new-project-btn">+ جديد</button>
+        <button class="btn btn-danger" id="delete-project-btn" style="padding:5px 8px;">حذف</button>
+        <span class="save-badge" id="save-status">✓ محفوظ</span>
+    </div>
+
     <div class="controls-row">
         <span>الوقت:</span>
         <input type="range" id="time-slider" min="0" max="18" step="0.1" value="0">
@@ -192,6 +233,9 @@
 </div>
 
 <script>
+    const STORAGE_KEY = 'dot_story_editor_projects_v1';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v1';
+
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     const playBtn = document.getElementById('play-btn');
@@ -204,7 +248,12 @@
     const exportOverlay = document.getElementById('export-overlay');
     const exportProgress = document.getElementById('export-progress');
 
-    // أبعاد الرندر الثابتة عالية الدقة (1080x1920 Full HD 9:16)
+    const projectSelect = document.getElementById('project-select');
+    const projectNameInput = document.getElementById('project-name-input');
+    const newProjectBtn = document.getElementById('new-project-btn');
+    const deleteProjectBtn = document.getElementById('delete-project-btn');
+    const saveStatus = document.getElementById('save-status');
+
     const RENDER_W = 1080;
     const RENDER_H = 1920;
     canvas.width = RENDER_W;
@@ -213,48 +262,175 @@
     let isPlaying = false;
     let isExporting = false;
     let currentTime = 0;
-    let maxDuration = 18;
     let lastTimestamp = 0;
 
-    // بيانات الشخصيات
-    let nodes = [
-        {
-            id: 1,
-            name: "الجد",
-            color: "#38bdf8",
-            spawnTime: 0.5,
-            deathTime: 11,
-            yOffset: -60,
-            parentId: null,
-            partnerId: 2,
-            meetTime: 4
-        },
-        {
-            id: 2,
-            name: "الجدة",
-            color: "#f472b6",
-            spawnTime: 2.5,
-            deathTime: 14.5,
-            yOffset: 60,
-            parentId: null,
-            partnerId: 1,
-            meetTime: 4
-        },
-        {
-            id: 3,
-            name: "الابن",
-            color: "#4ade80",
-            spawnTime: 6.5,
-            deathTime: 99,
-            yOffset: 0,
-            parentId: 1,
-            partnerId: null,
-            meetTime: 0
-        }
-    ];
+    function createDefaultNodes() {
+        return [
+            {
+                id: 1,
+                name: "الجد",
+                color: "#38bdf8",
+                spawnTime: 0.5,
+                deathTime: 11,
+                yOffset: -60,
+                parentId: null,
+                partnerId: 2,
+                meetTime: 4
+            },
+            {
+                id: 2,
+                name: "الجدة",
+                color: "#f472b6",
+                spawnTime: 2.5,
+                deathTime: 14.5,
+                yOffset: 60,
+                parentId: null,
+                partnerId: 1,
+                meetTime: 4
+            },
+            {
+                id: 3,
+                name: "الابن",
+                color: "#4ade80",
+                spawnTime: 6.5,
+                deathTime: 99,
+                yOffset: 0,
+                parentId: 1,
+                partnerId: null,
+                meetTime: 0
+            }
+        ];
+    }
 
-    // حساب موقع وحالة كل نقطة
+    function loadProjects() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    return parsed;
+                }
+            }
+        } catch (e) {}
+        return [
+            {
+                id: 'proj_' + Date.now(),
+                name: 'قصة العائلة',
+                duration: 18,
+                nodes: createDefaultNodes()
+            }
+        ];
+    }
+
+    let projects = loadProjects();
+    let activeProjectId = localStorage.getItem(ACTIVE_KEY);
+    if (!projects.some(p => p.id === activeProjectId)) {
+        activeProjectId = projects[0].id;
+    }
+
+    function getActiveProject() {
+        return projects.find(p => p.id === activeProjectId) || projects[0];
+    }
+
+    let saveTimeout = null;
+    function saveProjects(showSaving = true) {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+            localStorage.setItem(ACTIVE_KEY, activeProjectId);
+            if (showSaving) {
+                saveStatus.textContent = '✓ محفوظ';
+                saveStatus.style.color = '#10b981';
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    saveStatus.textContent = '✓ تلقائي';
+                }, 1200);
+            }
+        } catch (e) {
+            saveStatus.textContent = '! تعذر الحفظ';
+            saveStatus.style.color = '#ef4444';
+        }
+    }
+
+    // حفظ فوري عند إغلاق الصفحة أو إرسالها للخلفية
+    window.addEventListener('pagehide', () => saveProjects(false));
+    window.addEventListener('beforeunload', () => saveProjects(false));
+
+    function syncProjectUI() {
+        const currentProj = getActiveProject();
+        projectSelect.innerHTML = '';
+        projects.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name || 'مشروع بدون اسم';
+            if (p.id === currentProj.id) opt.selected = true;
+            projectSelect.appendChild(opt);
+        });
+
+        projectNameInput.value = currentProj.name;
+        durationInput.value = currentProj.duration;
+        timeSlider.max = currentProj.duration;
+        if (currentTime > currentProj.duration) currentTime = 0;
+
+        updateTimeUI();
+        renderEditorUI();
+        render();
+    }
+
+    projectSelect.addEventListener('change', (e) => {
+        activeProjectId = e.target.value;
+        currentTime = 0;
+        isPlaying = false;
+        playBtn.textContent = "▶ تشغيل";
+        saveProjects(false);
+        syncProjectUI();
+    });
+
+    projectNameInput.addEventListener('input', (e) => {
+        const proj = getActiveProject();
+        proj.name = e.target.value;
+        const opt = projectSelect.querySelector(`option[value="${proj.id}"]`);
+        if (opt) opt.textContent = proj.name || 'مشروع بدون اسم';
+        saveProjects(true);
+    });
+
+    newProjectBtn.addEventListener('click', () => {
+        const newId = 'proj_' + Date.now();
+        const newProj = {
+            id: newId,
+            name: `مشروع ${projects.length + 1}`,
+            duration: 18,
+            nodes: createDefaultNodes()
+        };
+        projects.unshift(newProj);
+        activeProjectId = newId;
+        currentTime = 0;
+        isPlaying = false;
+        playBtn.textContent = "▶ تشغيل";
+        saveProjects(true);
+        syncProjectUI();
+    });
+
+    deleteProjectBtn.addEventListener('click', () => {
+        if (projects.length <= 1) {
+            // إذا كان المشروع الأخير، نعيد ضبطه بدلاً من حذفه بالكامل
+            const only = projects[0];
+            only.name = 'مشروع جديد';
+            only.duration = 18;
+            only.nodes = createDefaultNodes();
+            currentTime = 0;
+            saveProjects(true);
+            syncProjectUI();
+            return;
+        }
+        projects = projects.filter(p => p.id !== activeProjectId);
+        activeProjectId = projects[0].id;
+        currentTime = 0;
+        saveProjects(true);
+        syncProjectUI();
+    });
+
     function getNodeState(node, t) {
+        const nodes = getActiveProject().nodes;
         if (t < node.spawnTime) return null;
 
         const centerX = RENDER_W * 0.58;
@@ -265,7 +441,6 @@
         let isStar = false;
         let starProgress = 0;
 
-        // تفرع الأبناء بسلاسة
         if (node.parentId) {
             const parent = nodes.find(n => n.id == node.parentId);
             if (parent) {
@@ -278,7 +453,6 @@
             }
         }
 
-        // اقتراب الشريكين
         if (node.partnerId && t >= node.meetTime) {
             const meetProgress = Math.min(1, (t - node.meetTime) / 1.5);
             const ease = 1 - Math.pow(1 - meetProgress, 3);
@@ -286,14 +460,12 @@
             y = y + (targetY - y) * ease;
         }
 
-        // دخول النقطة من اليسار
         const entryAge = t - node.spawnTime;
         if (entryAge < 2 && !node.parentId) {
             const entryEase = 1 - Math.pow(1 - (entryAge / 2), 3);
             x = (centerX * 0.15) + (centerX * 0.85) * entryEase;
         }
 
-        // لحظة الوفاة والتحول لنجمة
         if (t >= node.deathTime) {
             isStar = true;
             const deathAge = t - node.deathTime;
@@ -331,15 +503,14 @@
     }
 
     function render() {
-        // خلفية داكنة سينمائية
+        const nodes = getActiveProject().nodes;
         const bgGrad = ctx.createRadialGradient(RENDER_W/2, RENDER_H/2, 50, RENDER_W/2, RENDER_H/2, RENDER_H*0.7);
         bgGrad.addColorStop(0, "#0f1629");
         bgGrad.addColorStop(1, "#04060a");
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, RENDER_W, RENDER_H);
 
-        // نجوم خلفية متلألئة
-        for(let i = 0; i < 45; i++) {
+        for (let i = 0; i < 45; i++) {
             const sx = (i * 237) % RENDER_W;
             const sy = (i * 139) % (RENDER_H * 0.45);
             const twinkle = 0.2 + 0.3 * Math.sin(currentTime * 3 + i);
@@ -353,7 +524,6 @@
             const currentState = getNodeState(node, currentTime);
             if (!currentState) return;
 
-            // 1. رسم الذيل المتوهج
             const trailLength = 3.8;
             const steps = 60;
             const trailEndT = Math.min(currentTime, node.deathTime);
@@ -395,7 +565,6 @@
                 ctx.restore();
             }
 
-            // 2. رسم النقطة أو النجمة والاسم
             ctx.font = "bold 34px system-ui, sans-serif";
             ctx.textAlign = "center";
 
@@ -415,7 +584,6 @@
                 const outerR = 12 + currentState.starProgress * 14;
                 drawStar(currentState.x, currentState.y, 4, outerR, outerR * 0.4, node.color, 1);
 
-                // جزيئات ضوئية تتناثر عند الصعود
                 if (currentState.starProgress < 0.8) {
                     for (let p = 0; p < 5; p++) {
                         const px = currentState.x + Math.sin(p * 2 + currentTime * 5) * 35;
@@ -440,6 +608,8 @@
         const dt = (timestamp - lastTimestamp) / 1000;
         lastTimestamp = timestamp;
 
+        const maxDuration = getActiveProject().duration;
+
         if (isPlaying && !isExporting) {
             currentTime += dt;
             if (currentTime >= maxDuration) {
@@ -457,20 +627,23 @@
     }
 
     function updateTimeUI() {
+        const maxDuration = getActiveProject().duration;
         timeSlider.value = currentTime;
         timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration.toFixed(1)}s`;
     }
 
-    // محرك التصدير عالي الدقة (60fps - 12Mbps)
     exportBtn.addEventListener('click', () => {
         if (isExporting) return;
+        const proj = getActiveProject();
+        const maxDuration = proj.duration;
+
         isPlaying = false;
+        playBtn.textContent = "▶ تشغيل";
         isExporting = true;
         currentTime = 0;
         exportOverlay.style.display = 'flex';
 
         const stream = canvas.captureStream(60);
-        // اختيار أفضل ترميز يدعمه المتصفح
         const mimeTypes = [
             'video/mp4;codecs=avc1',
             'video/webm;codecs=vp9',
@@ -480,7 +653,7 @@
         
         const recorder = new MediaRecorder(stream, {
             mimeType: selectedMime,
-            videoBitsPerSecond: 12000000 // 12 Mbps لدقة فائقة بدون تشويش
+            videoBitsPerSecond: 12000000
         });
 
         const chunks = [];
@@ -493,8 +666,9 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             const ext = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+            const safeName = (proj.name || 'story').replace(/[^\w\u0600-\u06FF_-]+/g, '_');
             a.href = url;
-            a.download = `story_1080p_${Date.now()}.${ext}`;
+            a.download = `${safeName}_1080p.${ext}`;
             a.click();
             URL.revokeObjectURL(url);
 
@@ -525,6 +699,7 @@
     });
 
     function renderEditorUI() {
+        const nodes = getActiveProject().nodes;
         nodesContainer.innerHTML = '';
         nodes.forEach((node, index) => {
             const card = document.createElement('div');
@@ -541,22 +716,22 @@
                 <div class="card-header">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <input type="color" value="${node.color}" onchange="updateNode(${index}, 'color', this.value)" style="width:24px; height:24px; border:none; background:none; cursor:pointer;">
-                        <input type="text" value="${node.name}" onchange="updateNode(${index}, 'name', this.value)" style="background:#0d111a; border:1px solid #334155; color:#fff; font-weight:bold; padding:4px 8px; border-radius:6px; width:110px;">
+                        <input type="text" value="${node.name}" oninput="updateNode(${index}, 'name', this.value)" style="background:#0d111a; border:1px solid #334155; color:#fff; font-weight:bold; padding:4px 8px; border-radius:6px; width:110px;">
                     </div>
                     <button class="btn btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteNode(${index})">حذف</button>
                 </div>
                 <div class="grid-inputs">
                     <div class="input-group">
                         <label>وقت الظهور (ثانية):</label>
-                        <input type="number" step="0.5" value="${node.spawnTime}" onchange="updateNode(${index}, 'spawnTime', parseFloat(this.value))">
+                        <input type="number" step="0.5" value="${node.spawnTime}" onchange="updateNode(${index}, 'spawnTime', parseFloat(this.value) || 0)">
                     </div>
                     <div class="input-group">
                         <label>وقت التحول لنجمة:</label>
-                        <input type="number" step="0.5" value="${node.deathTime}" onchange="updateNode(${index}, 'deathTime', parseFloat(this.value))">
+                        <input type="number" step="0.5" value="${node.deathTime}" onchange="updateNode(${index}, 'deathTime', parseFloat(this.value) || 99)">
                     </div>
                     <div class="input-group">
                         <label>المسار العمودي (-150 لـ 150):</label>
-                        <input type="number" step="10" value="${node.yOffset}" onchange="updateNode(${index}, 'yOffset', parseFloat(this.value))">
+                        <input type="number" step="10" value="${node.yOffset}" onchange="updateNode(${index}, 'yOffset', parseFloat(this.value) || 0)">
                     </div>
                     <div class="input-group">
                         <label>التفرع (الولادة):</label>
@@ -571,22 +746,45 @@
     }
 
     window.updateNode = (index, key, val) => {
-        nodes[index][key] = val;
+        const proj = getActiveProject();
+        proj.nodes[index][key] = val;
+        saveProjects(true);
+        if (key === 'name') {
+            // تحديث قائمة الآباء دون إفقاد التركيز على حقل الاسم
+            const selects = nodesContainer.querySelectorAll('select');
+            const changedId = proj.nodes[index].id;
+            selects.forEach(sel => {
+                Array.from(sel.options).forEach(opt => {
+                    if (parseInt(opt.value) === changedId) {
+                        opt.textContent = `يتفرع من: ${val}`;
+                    }
+                });
+            });
+        } else if (key === 'parentId') {
+            renderEditorUI();
+        }
         if (!isPlaying) render();
     };
 
     window.deleteNode = (index) => {
-        nodes.splice(index, 1);
+        const proj = getActiveProject();
+        const deletedId = proj.nodes[index].id;
+        proj.nodes.splice(index, 1);
+        proj.nodes.forEach(n => {
+            if (n.parentId === deletedId) n.parentId = null;
+        });
+        saveProjects(true);
         renderEditorUI();
         if (!isPlaying) render();
     };
 
     addNodeBtn.addEventListener('click', () => {
+        const proj = getActiveProject();
         const colors = ["#fbbf24", "#a78bfa", "#34d399", "#fb7185", "#60a5fa"];
-        nodes.push({
+        proj.nodes.push({
             id: Date.now(),
             name: "شخصية",
-            color: colors[nodes.length % colors.length],
+            color: colors[proj.nodes.length % colors.length],
             spawnTime: parseFloat(currentTime.toFixed(1)),
             deathTime: 99,
             yOffset: ((Math.random() * 160 - 80) | 0),
@@ -594,6 +792,7 @@
             partnerId: null,
             meetTime: 0
         });
+        saveProjects(true);
         renderEditorUI();
         render();
     });
@@ -611,13 +810,15 @@
     });
 
     durationInput.addEventListener('change', (e) => {
-        maxDuration = Math.max(5, Math.min(60, parseFloat(e.target.value) || 18));
-        timeSlider.max = maxDuration;
-        if (currentTime > maxDuration) currentTime = maxDuration;
+        const proj = getActiveProject();
+        proj.duration = Math.max(5, Math.min(60, parseFloat(e.target.value) || 18));
+        timeSlider.max = proj.duration;
+        if (currentTime > proj.duration) currentTime = proj.duration;
+        saveProjects(true);
         updateTimeUI();
     });
 
-    renderEditorUI();
+    syncProjectUI();
     requestAnimationFrame(loop);
 </script>
 </body>
