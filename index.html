@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - مشاريع وحفظ تلقائي</title>
+    <title>محرر قصص النقاط - صعود وتشابك احترافي</title>
     <style>
         :root {
             --bg: #07090e;
@@ -28,7 +28,7 @@
             position: relative;
             flex: 1;
             width: 100%;
-            background: #05070b;
+            background: #04060a;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -38,8 +38,8 @@
             height: 100%;
             aspect-ratio: 9 / 16;
             max-width: 100%;
-            background: radial-gradient(circle at center, #0f1526 0%, #04060a 100%);
-            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            background: radial-gradient(circle at center, #0d1324 0%, #030508 100%);
+            box-shadow: 0 0 30px rgba(0,0,0,0.85);
         }
         #top-bar {
             position: absolute;
@@ -82,7 +82,6 @@
         .btn-export { background: var(--success); color: #fff; }
         .btn-warning { background: var(--warning); color: #000; }
         .btn-danger { background: #ef4444; color: #fff; }
-        .btn-muted { background: #1e293b; color: #e2e8f0; }
 
         #editor-panel {
             height: 46dvh;
@@ -205,7 +204,6 @@
 </div>
 
 <div id="editor-panel">
-    <!-- شريط إدارة المشاريع والحفظ التلقائي -->
     <div class="project-bar">
         <select id="project-select" title="اختر مشروعاً"></select>
         <input type="text" id="project-name-input" placeholder="اسم المشروع" style="width:105px;">
@@ -233,8 +231,8 @@
 </div>
 
 <script>
-    const STORAGE_KEY = 'dot_story_editor_projects_v1';
-    const ACTIVE_KEY = 'dot_story_editor_active_id_v1';
+    const STORAGE_KEY = 'dot_story_editor_projects_v2';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v2';
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -264,6 +262,21 @@
     let currentTime = 0;
     let lastTimestamp = 0;
 
+    // نجوم خلفية صغيرة وهادئة جداً لاتشوش الرؤية وتتحرك ببطء للأعلى
+    const bgStars = Array.from({ length: 55 }, (_, i) => ({
+        x: ((i * 197 + 73) % 1000) / 1000 * RENDER_W,
+        yBase: ((i * 283 + 41) % 1000) / 1000 * RENDER_H,
+        size: 1.2 + (i % 2) * 0.8,
+        speed: 14 + (i % 5) * 4,
+        alpha: 0.08 + (i % 4) * 0.035,
+        phase: i * 0.7
+    }));
+
+    function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+    }
+
     function createDefaultNodes() {
         return [
             {
@@ -271,33 +284,27 @@
                 name: "الجد",
                 color: "#38bdf8",
                 spawnTime: 0.5,
-                deathTime: 11,
-                yOffset: -60,
-                parentId: null,
-                partnerId: 2,
-                meetTime: 4
+                deathTime: 11.5,
+                xOffset: -90,
+                parentId: null
             },
             {
                 id: 2,
                 name: "الجدة",
                 color: "#f472b6",
-                spawnTime: 2.5,
+                spawnTime: 2.2,
                 deathTime: 14.5,
-                yOffset: 60,
-                parentId: null,
-                partnerId: 1,
-                meetTime: 4
+                xOffset: 90,
+                parentId: null
             },
             {
                 id: 3,
                 name: "الابن",
                 color: "#4ade80",
-                spawnTime: 6.5,
+                spawnTime: 6.0,
                 deathTime: 99,
-                yOffset: 0,
-                parentId: 1,
-                partnerId: null,
-                meetTime: 0
+                xOffset: 0,
+                parentId: 1
             }
         ];
     }
@@ -315,7 +322,7 @@
         return [
             {
                 id: 'proj_' + Date.now(),
-                name: 'قصة العائلة',
+                name: 'رحلة الأجيال',
                 duration: 18,
                 nodes: createDefaultNodes()
             }
@@ -351,7 +358,6 @@
         }
     }
 
-    // حفظ فوري عند إغلاق الصفحة أو إرسالها للخلفية
     window.addEventListener('pagehide', () => saveProjects(false));
     window.addEventListener('beforeunload', () => saveProjects(false));
 
@@ -412,7 +418,6 @@
 
     deleteProjectBtn.addEventListener('click', () => {
         if (projects.length <= 1) {
-            // إذا كان المشروع الأخير، نعيد ضبطه بدلاً من حذفه بالكامل
             const only = projects[0];
             only.name = 'مشروع جديد';
             only.duration = 18;
@@ -429,52 +434,58 @@
         syncProjectUI();
     });
 
-    function getNodeState(node, t) {
-        const nodes = getActiveProject().nodes;
+    // حساب موقع كل نقطة على المحور الرأسي (الصعود من الأسفل إلى الأعلى)
+    // ملاحظة: حساب الموقع لا يعتمد على الذيل لتجنب أي تكرار لانهائي
+    function getNodeState(node, t, visited = new Set()) {
         if (t < node.spawnTime) return null;
+        if (visited.has(node.id)) return null;
+        visited.add(node.id);
 
-        const centerX = RENDER_W * 0.58;
-        const centerY = RENDER_H * 0.52;
+        const nodes = getActiveProject().nodes;
+        const centerX = RENDER_W * 0.5;
+        const activeY = RENDER_H * 0.62; // مستوى الصعود الرئيسي للخيوط النشطة
+        const starSkyY = RENDER_H * 0.16 + ((node.id * 53) % 150);
 
-        let x = centerX;
-        let y = centerY + (node.yOffset * 2.5);
-        let isStar = false;
-        let starProgress = 0;
+        // حركة التموج والتشابك الناعم بين الخيوط
+        const weaveFreq = 0.85 + ((node.id % 5) * 0.14);
+        const weaveAmp = 24 + ((node.id % 4) * 9);
+        const weaveX = Math.sin(t * weaveFreq + node.id * 1.7) * weaveAmp;
 
+        let x = centerX + (node.xOffset * 2.2) + weaveX;
+        let y = activeY;
+
+        // إذا كان ابناً، يبدأ من نقطة الأب لحظة ولادته ويتشابك ضمن الحزمة المركزية بسلاسة
         if (node.parentId) {
             const parent = nodes.find(n => n.id == node.parentId);
             if (parent) {
-                const age = t - node.spawnTime;
-                const transition = Math.min(1, age / 1.5);
-                const ease = 1 - Math.pow(1 - transition, 3);
-                const parentState = getNodeState(parent, node.spawnTime);
-                const startY = parentState ? parentState.y : centerY;
-                y = startY + ((centerY + node.yOffset * 2.5) - startY) * ease;
+                const age = Math.max(0, t - node.spawnTime);
+                const splitEase = smoothstep(0, 1.8, age);
+                // يتقارب الأبناء نحو حزمة متشابكة يصعب تمييز كل خيط فيها بوضوح
+                const tangleX = Math.sin(t * 1.9 + node.id * 2.3) * 38 + (node.xOffset * 0.45);
+                const targetX = centerX + tangleX;
+
+                const parentState = getNodeState(parent, node.spawnTime, new Set(visited));
+                const startX = parentState ? parentState.x : centerX;
+                x = startX + (targetX - startX) * splitEase;
             }
+        } else {
+            // دخول سلس من الأسفل عند الظهور
+            const entryAge = Math.max(0, t - node.spawnTime);
+            const entryEase = smoothstep(0, 1.6, entryAge);
+            const startY = RENDER_H * 0.96;
+            y = startY + (activeY - startY) * entryEase;
         }
 
-        if (node.partnerId && t >= node.meetTime) {
-            const meetProgress = Math.min(1, (t - node.meetTime) / 1.5);
-            const ease = 1 - Math.pow(1 - meetProgress, 3);
-            const targetY = centerY + (node.yOffset * 0.85);
-            y = y + (targetY - y) * ease;
-        }
-
-        const entryAge = t - node.spawnTime;
-        if (entryAge < 2 && !node.parentId) {
-            const entryEase = 1 - Math.pow(1 - (entryAge / 2), 3);
-            x = (centerX * 0.15) + (centerX * 0.85) * entryEase;
-        }
+        // حالة انتهاء المسار والصعود كـ نجمة: الذيل ينقطع وتصعد النقطة للأعلى وتستقر كنجمة
+        let isStar = false;
+        let starProgress = 0;
 
         if (t >= node.deathTime) {
             isStar = true;
-            const deathAge = t - node.deathTime;
-            starProgress = Math.min(1, deathAge / 2.2);
-            const easeUp = 1 - Math.pow(1 - starProgress, 2.5);
-            
-            const skyY = RENDER_H * 0.16 + ((node.id * 45) % 140);
-            y = y + (skyY - y) * easeUp;
-            x = x - (deathAge * 35);
+            const deathAge = Math.max(0, t - node.deathTime);
+            starProgress = smoothstep(0, 2.4, deathAge);
+            y = activeY + (starSkyY - activeY) * starProgress;
+            x = x + Math.sin(deathAge * 1.4 + node.id) * 28 * (1 - starProgress * 0.6);
         }
 
         return { x, y, isStar, starProgress };
@@ -497,108 +508,124 @@
         ctx.closePath();
         ctx.fillStyle = "#ffffff";
         ctx.shadowColor = color;
-        ctx.shadowBlur = 35;
+        ctx.shadowBlur = 32;
         ctx.fill();
         ctx.restore();
     }
 
     function render() {
         const nodes = getActiveProject().nodes;
-        const bgGrad = ctx.createRadialGradient(RENDER_W/2, RENDER_H/2, 50, RENDER_W/2, RENDER_H/2, RENDER_H*0.7);
-        bgGrad.addColorStop(0, "#0f1629");
-        bgGrad.addColorStop(1, "#04060a");
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, RENDER_H);
+        bgGrad.addColorStop(0, "#050914");
+        bgGrad.addColorStop(0.55, "#090f1f");
+        bgGrad.addColorStop(1, "#04060b");
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, RENDER_W, RENDER_H);
 
-        for (let i = 0; i < 45; i++) {
-            const sx = (i * 237) % RENDER_W;
-            const sy = (i * 139) % (RENDER_H * 0.45);
-            const twinkle = 0.2 + 0.3 * Math.sin(currentTime * 3 + i);
-            ctx.fillStyle = `rgba(255, 255, 255, ${twinkle})`;
+        // 1. خلفية نجوم صغيرة جداً وهادئة تتحرك للأعلى دون تشويش
+        bgStars.forEach(s => {
+            const sy = ((s.yBase - currentTime * s.speed * 18) % RENDER_H + RENDER_H) % RENDER_H;
+            const sx = s.x + Math.sin(currentTime * 0.6 + s.phase) * 8;
+            const pulse = s.alpha * (0.75 + 0.25 * Math.sin(currentTime * 2 + s.phase));
+            ctx.fillStyle = `rgba(226, 232, 240, ${pulse.toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(sx, sy, (i % 2) + 1.5, 0, Math.PI * 2);
+            ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
             ctx.fill();
-        }
+        });
 
+        // 2. رسم الخيوط الصاعدة والنقاط/النجوم
         nodes.forEach(node => {
             const currentState = getNodeState(node, currentTime);
             if (!currentState) return;
 
-            const trailLength = 3.8;
-            const steps = 60;
+            // الذيل يمتد للأسفل لأن الحركة صاعدة للأعلى، وينقطع بسلاسة عند وقت التحول لنجمة
+            const trailDuration = 3.2;
             const trailEndT = Math.min(currentTime, node.deathTime);
-            const trailStartT = Math.max(node.spawnTime, currentTime - trailLength);
+            const trailStartT = Math.max(node.spawnTime, trailEndT - trailDuration);
 
             if (trailEndT > trailStartT) {
-                ctx.save();
-                ctx.beginPath();
-                let started = false;
-                let firstX = 0, lastX = 0;
-
+                const points = [];
+                const steps = 48;
                 for (let i = 0; i <= steps; i++) {
                     const ratio = i / steps;
                     const sampleT = trailStartT + (trailEndT - trailStartT) * ratio;
                     const pastState = getNodeState(node, sampleT);
                     if (pastState) {
-                        const timeDiff = currentTime - sampleT;
-                        const drawX = pastState.x - (timeDiff * 180);
-                        if (!started) {
-                            ctx.moveTo(drawX, pastState.y);
-                            firstX = drawX;
-                            started = true;
-                        } else {
-                            ctx.lineTo(drawX, pastState.y);
-                        }
-                        lastX = drawX;
+                        // كلما كان sampleT أقدم، يكون الموقع أسفل النقطة الحالية ليعطي إحساس الصعود
+                        const ageOffset = (trailEndT - sampleT) * 210;
+                        points.push({
+                            x: pastState.x,
+                            y: pastState.y + ageOffset
+                        });
                     }
                 }
-                const grad = ctx.createLinearGradient(firstX, 0, lastX, 0);
-                grad.addColorStop(0, "transparent");
-                grad.addColorStop(1, node.color);
-                
-                ctx.strokeStyle = grad;
-                ctx.lineWidth = 9;
-                ctx.lineCap = "round";
-                ctx.shadowColor = node.color;
-                ctx.shadowBlur = 20;
-                ctx.stroke();
-                ctx.restore();
+
+                if (points.length > 1) {
+                    ctx.save();
+                    const headPt = points[points.length - 1];
+                    const tailPt = points[0];
+                    const grad = ctx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+                    grad.addColorStop(0, "transparent");
+                    grad.addColorStop(0.55, node.color + "88");
+                    grad.addColorStop(1, node.color);
+
+                    ctx.beginPath();
+                    ctx.moveTo(points[0].x, points[0].y);
+                    for (let i = 1; i < points.length - 1; i++) {
+                        const midX = (points[i].x + points[i + 1].x) / 2;
+                        const midY = (points[i].y + points[i + 1].y) / 2;
+                        ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+                    }
+                    const last = points[points.length - 1];
+                    ctx.lineTo(last.x, last.y);
+
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = node.parentId ? 7.5 : 9;
+                    ctx.lineCap = "round";
+                    ctx.shadowColor = node.color;
+                    ctx.shadowBlur = 18;
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
 
-            ctx.font = "bold 34px system-ui, sans-serif";
+            // رسم النقطة أو النجمة والاسم
+            ctx.font = "bold 32px system-ui, sans-serif";
             ctx.textAlign = "center";
 
             if (!currentState.isStar) {
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(currentState.x, currentState.y, 16, 0, Math.PI * 2);
+                ctx.arc(currentState.x, currentState.y, 15, 0, Math.PI * 2);
                 ctx.fillStyle = "#ffffff";
                 ctx.shadowColor = node.color;
-                ctx.shadowBlur = 35;
+                ctx.shadowBlur = 32;
                 ctx.fill();
                 ctx.restore();
 
-                ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-                ctx.fillText(node.name, currentState.x, currentState.y - 36);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+                ctx.fillText(node.name, currentState.x, currentState.y - 32);
             } else {
-                const outerR = 12 + currentState.starProgress * 14;
-                drawStar(currentState.x, currentState.y, 4, outerR, outerR * 0.4, node.color, 1);
+                const outerR = 11 + currentState.starProgress * 14;
+                drawStar(currentState.x, currentState.y, 4, outerR, outerR * 0.42, node.color, 1);
 
-                if (currentState.starProgress < 0.8) {
-                    for (let p = 0; p < 5; p++) {
-                        const px = currentState.x + Math.sin(p * 2 + currentTime * 5) * 35;
-                        const py = currentState.y + (p * 18) + (currentState.starProgress * 40);
-                        ctx.fillStyle = node.color;
-                        ctx.globalAlpha = 1 - currentState.starProgress;
-                        ctx.beginPath();
-                        ctx.arc(px, py, 4, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.globalAlpha = 1;
-                    }
+                // أثر خفيف يتلاشى لحظة انقطاع الذيل والصعود
+                if (currentState.starProgress < 0.75) {
+                    const fade = 1 - currentState.starProgress / 0.75;
+                    ctx.save();
+                    ctx.strokeStyle = node.color;
+                    ctx.globalAlpha = fade * 0.6;
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(currentState.x, currentState.y + 18);
+                    ctx.lineTo(currentState.x, currentState.y + 95);
+                    ctx.stroke();
+                    ctx.restore();
                 }
 
-                ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-                ctx.fillText(node.name, currentState.x, currentState.y - 40);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+                ctx.fillText(node.name, currentState.x, currentState.y - 36);
             }
         });
     }
@@ -730,8 +757,8 @@
                         <input type="number" step="0.5" value="${node.deathTime}" onchange="updateNode(${index}, 'deathTime', parseFloat(this.value) || 99)">
                     </div>
                     <div class="input-group">
-                        <label>المسار العمودي (-150 لـ 150):</label>
-                        <input type="number" step="10" value="${node.yOffset}" onchange="updateNode(${index}, 'yOffset', parseFloat(this.value) || 0)">
+                        <label>المسار الأفقي (-140 لـ 140):</label>
+                        <input type="number" step="10" value="${node.xOffset}" onchange="updateNode(${index}, 'xOffset', parseFloat(this.value) || 0)">
                     </div>
                     <div class="input-group">
                         <label>التفرع (الولادة):</label>
@@ -750,7 +777,6 @@
         proj.nodes[index][key] = val;
         saveProjects(true);
         if (key === 'name') {
-            // تحديث قائمة الآباء دون إفقاد التركيز على حقل الاسم
             const selects = nodesContainer.querySelectorAll('select');
             const changedId = proj.nodes[index].id;
             selects.forEach(sel => {
@@ -783,14 +809,12 @@
         const colors = ["#fbbf24", "#a78bfa", "#34d399", "#fb7185", "#60a5fa"];
         proj.nodes.push({
             id: Date.now(),
-            name: "شخصية",
+            name: "ابن",
             color: colors[proj.nodes.length % colors.length],
             spawnTime: parseFloat(currentTime.toFixed(1)),
             deathTime: 99,
-            yOffset: ((Math.random() * 160 - 80) | 0),
-            parentId: null,
-            partnerId: null,
-            meetTime: 0
+            xOffset: ((Math.random() * 140 - 70) | 0),
+            parentId: proj.nodes.length > 0 ? proj.nodes[0].id : null
         });
         saveProjects(true);
         renderEditorUI();
