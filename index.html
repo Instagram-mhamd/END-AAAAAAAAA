@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - قصة حسن وعائشة (إيقاع هادئ)</title>
+    <title>محرر قصص النقاط - تصدير 480p / 30fps</title>
     <style>
         :root {
             --bg: #07090e;
@@ -205,7 +205,7 @@
     <div id="top-bar">
         <button class="btn" id="play-btn">▶ تشغيل</button>
         <span class="time-display" id="time-label">0.0s / 56.0s</span>
-        <button class="btn btn-export" id="export-btn">⬇ تصدير 16:9</button>
+        <button class="btn btn-export" id="export-btn">⬇ تصدير 480p</button>
     </div>
     <canvas id="canvas"></canvas>
 </div>
@@ -232,14 +232,14 @@
 
 <div id="export-overlay">
     <div class="spinner"></div>
-    <h3 style="color:#fff;">جاري تصدير الفيديو بالعرض (1080p)...</h3>
+    <h3 style="color:#fff;">جاري تصدير الفيديو (480p / 30fps)...</h3>
     <p id="export-progress" style="color:var(--accent); font-weight:bold;">0%</p>
     <p style="color:#94a3b8; font-size:13px;">يرجى عدم إغلاق الصفحة حتى يكتمل الحفظ</p>
 </div>
 
 <script>
-    const STORAGE_KEY = 'dot_story_editor_projects_v7';
-    const ACTIVE_KEY = 'dot_story_editor_active_id_v7';
+    const STORAGE_KEY = 'dot_story_editor_projects_v8';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v8';
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -259,10 +259,16 @@
     const deleteProjectBtn = document.getElementById('delete-project-btn');
     const saveStatus = document.getElementById('save-status');
 
-    const RENDER_W = 1920;
-    const RENDER_H = 1080;
-    canvas.width = RENDER_W;
-    canvas.height = RENDER_H;
+    // أبعاد العرض الافتراضية 16:9، وتتحول إلى 854x480 أثناء التصدير لتجنب اللاغ
+    const PREVIEW_W = 1280;
+    const PREVIEW_H = 720;
+    const EXPORT_W = 854;
+    const EXPORT_H = 480;
+
+    let renderW = PREVIEW_W;
+    let renderH = PREVIEW_H;
+    canvas.width = renderW;
+    canvas.height = renderH;
 
     let isPlaying = false;
     let isExporting = false;
@@ -273,11 +279,12 @@
     let exportStartTime = 0;
     let exportDuration = 56;
     let exportMime = '';
+    let lastExportStepTime = 0;
 
-    const bgStars = Array.from({ length: 55 }, (_, i) => ({
-        x: ((i * 197 + 73) % 1000) / 1000 * RENDER_W,
-        yBase: ((i * 283 + 41) % 1000) / 1000 * RENDER_H,
-        size: 1.1 + (i % 2) * 0.7,
+    const bgStars = Array.from({ length: 45 }, (_, i) => ({
+        xNorm: ((i * 197 + 73) % 1000) / 1000,
+        yNorm: ((i * 283 + 41) % 1000) / 1000,
+        size: 1.1 + (i % 2) * 0.6,
         speed: 14 + (i % 5) * 3,
         alpha: 0.07 + (i % 4) * 0.03,
         phase: i * 0.7
@@ -288,10 +295,6 @@
         return t * t * (3 - 2 * t);
     }
 
-    // القصة الكاملة بإيقاع مريح وواضح (56 ثانية):
-    // حسن -> عائشة -> فاطمة -> عبدالقادر -> شادي -> مريم -> مرح -> شهناز -> محمد -> عبير
-    // ثم تخرج فاطمة -> ثم تظهر أمل -> ثم يخرج بقية الأولاد ويبقى شادي وأمل
-    // يتفرع من شادي شوشي -> ثم يموت شادي -> ثم تذهب أمل -> ويبقى حسن وعائشة وشوشي
     function createHasanAishaStoryNodes() {
         return [
             { id: 1, name: "حسن", color: "#38bdf8", spawnTime: 0.5, fate: "alive", eventTime: 56, exitSide: "right", xOffset: -740, parentId: null },
@@ -311,7 +314,7 @@
 
     function normalizeNode(n) {
         if (!n.fate) {
-            if (n.deathTime && n.deathTime < 150) {
+            if (n.deathTime && n.deathTime < 180) {
                 n.fate = "star";
                 n.eventTime = n.deathTime;
             } else {
@@ -339,7 +342,7 @@
         } catch (e) {}
         return [
             {
-                id: 'proj_hasan_aisha_v7',
+                id: 'proj_hasan_aisha_v8',
                 name: 'قصة حسن وعائشة',
                 duration: 56,
                 nodes: createHasanAishaStoryNodes()
@@ -457,18 +460,21 @@
         if (visited.has(node.id)) return null;
         visited.add(node.id);
 
+        const scaleX = renderW / 1920;
+        const scaleY = renderH / 1080;
+
         const nodes = getActiveProject().nodes;
         const nodeIndex = nodes.findIndex(n => n.id === node.id);
 
-        const centerX = RENDER_W * 0.5;
-        const activeY = RENDER_H * 0.62;
-        const starSkyY = RENDER_H * 0.16 + ((nodeIndex * 42) % 110);
+        const centerX = renderW * 0.5;
+        const activeY = renderH * 0.62;
+        const starSkyY = renderH * 0.16 + (((nodeIndex * 42) % 110) * scaleY);
 
         const weaveFreq = 1.15 + ((nodeIndex % 4) * 0.14);
-        const weaveAmp = 14 + ((nodeIndex % 3) * 4);
+        const weaveAmp = (14 + ((nodeIndex % 3) * 4)) * scaleX;
         const weaveX = Math.sin(t * weaveFreq + nodeIndex * 1.4) * weaveAmp;
 
-        const clampedOffset = Math.max(-820, Math.min(820, node.xOffset));
+        const clampedOffset = Math.max(-820, Math.min(820, node.xOffset)) * scaleX;
         const baseX = centerX + clampedOffset;
 
         let x = baseX + weaveX;
@@ -486,7 +492,7 @@
         } else {
             const entryAge = Math.max(0, t - node.spawnTime);
             const entryEase = smoothstep(0, 1.7, entryAge);
-            const startY = RENDER_H * 0.98;
+            const startY = renderH * 0.98;
             y = startY + (activeY - startY) * entryEase;
         }
 
@@ -498,15 +504,15 @@
             const deathAge = Math.max(0, t - node.eventTime);
             starProgress = smoothstep(0, 2.2, deathAge);
             y = activeY + (starSkyY - activeY) * starProgress;
-            x = x + Math.sin(deathAge * 1.5 + nodeIndex) * 10 * (1 - starProgress * 0.7);
+            x = x + Math.sin(deathAge * 1.5 + nodeIndex) * 10 * scaleX * (1 - starProgress * 0.7);
         }
 
         if (node.fate === 'exit' && t >= node.eventTime) {
             const exitAge = Math.max(0, t - node.eventTime);
             const exitProgress = smoothstep(0, 2.6, exitAge);
-            const targetOutX = node.exitSide === 'left' ? -240 : RENDER_W + 240;
+            const targetOutX = node.exitSide === 'left' ? -240 * scaleX : renderW + 240 * scaleX;
             x = x + (targetOutX - x) * exitProgress;
-            y = y - (exitProgress * 90);
+            y = y - (exitProgress * 90 * scaleY);
         }
 
         return { x, y, isStar, starProgress };
@@ -517,17 +523,18 @@
         let step = Math.PI / spikes;
 
         ctx.save();
-        const haloRadius = outerRadius * (2.6 + glowBoost * 0.9);
-        const halo = ctx.createRadialGradient(cx, cy, outerRadius * 0.15, cx, cy, haloRadius);
-        halo.addColorStop(0, "#ffffff");
-        halo.addColorStop(0.28, color);
-        halo.addColorStop(0.65, color + "55");
-        halo.addColorStop(1, "transparent");
-
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
-        ctx.fill();
+        if (!isExporting) {
+            const haloRadius = outerRadius * (2.4 + glowBoost * 0.8);
+            const halo = ctx.createRadialGradient(cx, cy, outerRadius * 0.15, cx, cy, haloRadius);
+            halo.addColorStop(0, "#ffffff");
+            halo.addColorStop(0.3, color);
+            halo.addColorStop(0.7, color + "44");
+            halo.addColorStop(1, "transparent");
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
         ctx.beginPath();
         ctx.moveTo(cx, cy - outerRadius);
@@ -539,8 +546,10 @@
         }
         ctx.closePath();
         ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 46 + glowBoost * 22;
+        if (!isExporting) {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 24;
+        }
         ctx.fill();
         ctx.restore();
     }
@@ -554,21 +563,24 @@
         const releaseState = getNodeState(node, node.eventTime);
         if (!releaseState) return;
 
-        const ropeLen = 280;
-        const steps = 24;
-        const gravityDrop = fallAge * fallAge * 560;
-        const sway = Math.sin(fallAge * 7 + node.id) * 14 * (1 - fallAge / fallDuration);
+        const scaleX = renderW / 1920;
+        const scaleY = renderH / 1080;
+
+        const ropeLen = 280 * scaleY;
+        const steps = isExporting ? 14 : 22;
+        const gravityDrop = fallAge * fallAge * 560 * scaleY;
+        const sway = Math.sin(fallAge * 7 + node.id) * 14 * scaleX * (1 - fallAge / fallDuration);
         const alpha = Math.max(0, 1 - smoothstep(0.35, fallDuration, fallAge));
 
         const pts = [];
         for (let i = 0; i <= steps; i++) {
             const u = i / steps;
-            const px = releaseState.x + sway * u + Math.sin(u * 4 + fallAge * 5) * 5;
-            const py = releaseState.y + 14 + u * ropeLen + gravityDrop * (0.75 + u * 0.35);
+            const px = releaseState.x + sway * u + Math.sin(u * 4 + fallAge * 5) * 5 * scaleX;
+            const py = releaseState.y + 14 * scaleY + u * ropeLen + gravityDrop * (0.75 + u * 0.35);
             pts.push({ x: px, y: py });
         }
 
-        if (pts.length > 1 && pts[0].y < RENDER_H + 120) {
+        if (pts.length > 1 && pts[0].y < renderH + 120 * scaleY) {
             ctx.save();
             ctx.globalAlpha = alpha;
             const grad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
@@ -587,24 +599,26 @@
             ctx.lineTo(last.x, last.y);
 
             ctx.strokeStyle = grad;
-            ctx.lineWidth = 7;
+            ctx.lineWidth = Math.max(3, 7 * scaleX);
             ctx.lineCap = "round";
-            ctx.shadowColor = ropeColor;
-            ctx.shadowBlur = 16;
             ctx.stroke();
             ctx.restore();
         }
     }
 
     function computeStableLabels(items) {
-        ctx.font = "bold 24px system-ui, sans-serif";
+        const scaleX = renderW / 1920;
+        const scaleY = renderH / 1080;
+        const fontSize = Math.max(12, Math.round(24 * scaleY));
+        ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+
         const boxes = items.map(item => {
-            const textW = ctx.measureText(item.name).width + 22;
-            const textH = 30;
+            const textW = ctx.measureText(item.name).width + 18 * scaleX;
+            const textH = 28 * scaleY;
             return {
                 ...item,
                 labelX: item.x,
-                labelY: item.y - (item.isStar ? 42 : 28),
+                labelY: item.y - ((item.isStar ? 42 : 28) * scaleY),
                 w: textW,
                 h: textH
             };
@@ -618,7 +632,7 @@
                     const overlapX = Math.abs(a.labelX - b.labelX) < (a.w + b.w) * 0.54;
                     const overlapY = Math.abs(a.labelY - b.labelY) < (a.h + b.h) * 0.6;
                     if (overlapX && overlapY) {
-                        const pushY = ((a.h + b.h) * 0.6 - Math.abs(a.labelY - b.labelY)) * 0.5 + 3;
+                        const pushY = ((a.h + b.h) * 0.6 - Math.abs(a.labelY - b.labelY)) * 0.5 + 3 * scaleY;
                         if (a.labelY <= b.labelY) {
                             a.labelY -= pushY;
                             b.labelY += pushY;
@@ -632,31 +646,33 @@
         }
 
         boxes.forEach(b => {
-            const halfW = b.w * 0.5 + 10;
-            b.labelX = Math.max(halfW, Math.min(RENDER_W - halfW, b.labelX));
-            b.labelY = Math.max(24, Math.min(RENDER_H - 24, b.labelY));
+            const halfW = b.w * 0.5 + 8 * scaleX;
+            b.labelX = Math.max(halfW, Math.min(renderW - halfW, b.labelX));
+            b.labelY = Math.max(20 * scaleY, Math.min(renderH - 20 * scaleY, b.labelY));
         });
 
         return boxes;
     }
 
     function render() {
+        const scaleX = renderW / 1920;
+        const scaleY = renderH / 1080;
         const nodes = getActiveProject().nodes;
 
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, RENDER_H);
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, renderH);
         bgGrad.addColorStop(0, "#050914");
         bgGrad.addColorStop(0.55, "#090f1f");
         bgGrad.addColorStop(1, "#04060b");
         ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+        ctx.fillRect(0, 0, renderW, renderH);
 
         bgStars.forEach(s => {
-            const sy = ((s.yBase - currentTime * s.speed * 14) % RENDER_H + RENDER_H) % RENDER_H;
-            const sx = s.x + Math.sin(currentTime * 0.6 + s.phase) * 6;
+            const sy = ((s.yNorm * renderH - currentTime * s.speed * 14 * scaleY) % renderH + renderH) % renderH;
+            const sx = s.xNorm * renderW + Math.sin(currentTime * 0.6 + s.phase) * 6 * scaleX;
             const pulse = s.alpha * (0.75 + 0.25 * Math.sin(currentTime * 2 + s.phase));
             ctx.fillStyle = `rgba(226, 232, 240, ${pulse.toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+            ctx.arc(sx, sy, Math.max(0.8, s.size * scaleX), 0, Math.PI * 2);
             ctx.fill();
         });
 
@@ -677,13 +693,13 @@
 
                 if (currentTime > trailStartT) {
                     const points = [];
-                    const steps = 40;
+                    const steps = isExporting ? 22 : 36;
                     for (let i = 0; i <= steps; i++) {
                         const ratio = i / steps;
                         const sampleT = trailStartT + (currentTime - trailStartT) * ratio;
                         const pastState = getNodeState(node, sampleT);
                         if (pastState) {
-                            const ageOffset = (currentTime - sampleT) * 165;
+                            const ageOffset = (currentTime - sampleT) * 165 * scaleY;
                             points.push({
                                 x: pastState.x,
                                 y: pastState.y + ageOffset
@@ -711,22 +727,26 @@
                         ctx.lineTo(last.x, last.y);
 
                         ctx.strokeStyle = grad;
-                        ctx.lineWidth = isGoldPair ? 8.5 : (node.parentId ? 6.5 : 7.5);
+                        ctx.lineWidth = (isGoldPair ? 8.5 : (node.parentId ? 6.5 : 7.5)) * scaleX;
                         ctx.lineCap = "round";
-                        ctx.shadowColor = activeColor;
-                        ctx.shadowBlur = isGoldPair ? 26 : 16;
+                        if (!isExporting) {
+                            ctx.shadowColor = activeColor;
+                            ctx.shadowBlur = isGoldPair ? 20 : 12;
+                        }
                         ctx.stroke();
                         ctx.restore();
                     }
                 }
 
-                if (currentState.x > -50 && currentState.x < RENDER_W + 50) {
+                if (currentState.x > -50 * scaleX && currentState.x < renderW + 50 * scaleX) {
                     ctx.save();
                     ctx.beginPath();
-                    ctx.arc(currentState.x, currentState.y, isGoldPair ? 14 : 12, 0, Math.PI * 2);
+                    ctx.arc(currentState.x, currentState.y, (isGoldPair ? 14 : 12) * scaleX, 0, Math.PI * 2);
                     ctx.fillStyle = "#ffffff";
-                    ctx.shadowColor = activeColor;
-                    ctx.shadowBlur = isGoldPair ? 38 : 26;
+                    if (!isExporting) {
+                        ctx.shadowColor = activeColor;
+                        ctx.shadowBlur = isGoldPair ? 26 : 18;
+                    }
                     ctx.fill();
                     ctx.restore();
 
@@ -740,7 +760,7 @@
                 }
             } else {
                 const pulseScale = 1 + 0.12 * Math.sin(currentTime * 5 + node.id);
-                const outerR = (24 + currentState.starProgress * 16) * pulseScale;
+                const outerR = (24 + currentState.starProgress * 16) * pulseScale * scaleX;
                 drawBrightStar(currentState.x, currentState.y, 5, outerR, outerR * 0.42, activeColor, currentState.starProgress);
 
                 visibleLabels.push({
@@ -754,30 +774,31 @@
         });
 
         const resolvedLabels = computeStableLabels(visibleLabels);
+        const fontSize = Math.max(12, Math.round(24 * scaleY));
         resolvedLabels.forEach(item => {
-            const baseOffset = item.isStar ? 42 : 28;
+            const baseOffset = (item.isStar ? 42 : 28) * scaleY;
             const dist = Math.hypot(item.labelX - item.x, item.labelY - (item.y - baseOffset));
-            if (dist > 14) {
+            if (dist > 14 * scaleY) {
                 ctx.save();
                 ctx.strokeStyle = item.color + "55";
-                ctx.lineWidth = 2;
+                ctx.lineWidth = Math.max(1, 2 * scaleX);
                 ctx.beginPath();
-                ctx.moveTo(item.x, item.y - (item.isStar ? 22 : 14));
-                ctx.lineTo(item.labelX, item.labelY + 8);
+                ctx.moveTo(item.x, item.y - ((item.isStar ? 22 : 14) * scaleY));
+                ctx.lineTo(item.labelX, item.labelY + 8 * scaleY);
                 ctx.stroke();
                 ctx.restore();
             }
 
             ctx.save();
-            ctx.font = "bold 24px system-ui, sans-serif";
+            ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
 
-            const pillW = item.w - 8;
-            const pillH = 28;
+            const pillW = item.w - 6 * scaleX;
+            const pillH = 26 * scaleY;
             ctx.fillStyle = "rgba(7, 11, 20, 0.75)";
             ctx.beginPath();
-            ctx.roundRect(item.labelX - pillW / 2, item.labelY - pillH / 2, pillW, pillH, 8);
+            ctx.roundRect(item.labelX - pillW / 2, item.labelY - pillH / 2, pillW, pillH, 7 * scaleX);
             ctx.fill();
 
             ctx.fillStyle = "#ffffff";
@@ -786,22 +807,34 @@
         });
     }
 
+    function finishExport() {
+        isExporting = false;
+        renderW = PREVIEW_W;
+        renderH = PREVIEW_H;
+        canvas.width = renderW;
+        canvas.height = renderH;
+        if (exportRecorder && exportRecorder.state !== 'inactive') {
+            exportRecorder.stop();
+        }
+    }
+
     function loop(timestamp) {
         if (!lastTimestamp) lastTimestamp = timestamp;
         const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
         lastTimestamp = timestamp;
 
         if (isExporting) {
-            const elapsed = (timestamp - exportStartTime) / 1000;
-            currentTime = Math.min(exportDuration, elapsed);
-            render();
-            const percent = Math.min(100, Math.round((currentTime / exportDuration) * 100));
-            exportProgress.textContent = `${percent}%`;
+            // 30 إطاراً في الثانية (كل إطار ~33.3ms) بدون لاغ
+            if (timestamp - lastExportStepTime >= 32) {
+                lastExportStepTime = timestamp;
+                const elapsed = (timestamp - exportStartTime) / 1000;
+                currentTime = Math.min(exportDuration, elapsed);
+                render();
+                const percent = Math.min(100, Math.round((currentTime / exportDuration) * 100));
+                exportProgress.textContent = `${percent}%`;
 
-            if (currentTime >= exportDuration) {
-                isExporting = false;
-                if (exportRecorder && exportRecorder.state !== 'inactive') {
-                    exportRecorder.stop();
+                if (currentTime >= exportDuration) {
+                    finishExport();
                 }
             }
             requestAnimationFrame(loop);
@@ -830,6 +863,7 @@
         timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration.toFixed(1)}s`;
     }
 
+    // تصدير 480p (854x480) و 30fps لتفادي اللاغ على الهاتف
     exportBtn.addEventListener('click', () => {
         if (isExporting) return;
         const proj = getActiveProject();
@@ -837,6 +871,12 @@
 
         isPlaying = false;
         playBtn.textContent = "▶ تشغيل";
+
+        renderW = EXPORT_W;
+        renderH = EXPORT_H;
+        canvas.width = renderW;
+        canvas.height = renderH;
+
         currentTime = 0;
         render();
         exportOverlay.style.display = 'flex';
@@ -854,7 +894,7 @@
         try {
             exportRecorder = new MediaRecorder(stream, {
                 mimeType: exportMime || undefined,
-                videoBitsPerSecond: 8000000
+                videoBitsPerSecond: 2500000
             });
         } catch (err) {
             exportRecorder = new MediaRecorder(stream);
@@ -872,7 +912,7 @@
             const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
             const safeName = (proj.name || 'story').replace(/[^\w\u0600-\u06FF_-]+/g, '_');
             a.href = url;
-            a.download = `${safeName}_16x9.${ext}`;
+            a.download = `${safeName}_480p_30fps.${ext}`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
 
@@ -884,6 +924,7 @@
 
         exportRecorder.start(250);
         exportStartTime = performance.now();
+        lastExportStepTime = exportStartTime;
         isExporting = true;
     });
 
