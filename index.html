@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - عرض 16:9 وتصدير سلس</title>
+    <title>محرر قصص النقاط - قصة حسن وعائشة (إيقاع هادئ)</title>
     <style>
         :root {
             --bg: #07090e;
@@ -35,7 +35,6 @@
             overflow: hidden;
             padding: 46px 8px 8px 8px;
         }
-        /* عرض أفقي 16:9 لظهور الشخصيات بجانب بعضها بوضوح */
         canvas {
             width: 100%;
             max-width: 100%;
@@ -205,7 +204,7 @@
 <div id="stage-container">
     <div id="top-bar">
         <button class="btn" id="play-btn">▶ تشغيل</button>
-        <span class="time-display" id="time-label">0.0s / 36.0s</span>
+        <span class="time-display" id="time-label">0.0s / 56.0s</span>
         <button class="btn btn-export" id="export-btn">⬇ تصدير 16:9</button>
     </div>
     <canvas id="canvas"></canvas>
@@ -222,9 +221,9 @@
 
     <div class="controls-row">
         <span>الوقت:</span>
-        <input type="range" id="time-slider" min="0" max="36" step="0.1" value="0">
+        <input type="range" id="time-slider" min="0" max="56" step="0.1" value="0">
         <span>المدة:</span>
-        <input type="number" id="duration-input" value="36" min="5" max="120" style="width:48px; background:#0d111a; color:#fff; border:1px solid #334155; border-radius:5px; padding:3px; text-align:center;">
+        <input type="number" id="duration-input" value="56" min="5" max="180" style="width:48px; background:#0d111a; color:#fff; border:1px solid #334155; border-radius:5px; padding:3px; text-align:center;">
         <button class="btn" id="add-node-btn">+ شخصية</button>
     </div>
 
@@ -239,8 +238,8 @@
 </div>
 
 <script>
-    const STORAGE_KEY = 'dot_story_editor_projects_v6';
-    const ACTIVE_KEY = 'dot_story_editor_active_id_v6';
+    const STORAGE_KEY = 'dot_story_editor_projects_v7';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v7';
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -260,7 +259,6 @@
     const deleteProjectBtn = document.getElementById('delete-project-btn');
     const saveStatus = document.getElementById('save-status');
 
-    // أبعاد أفقية عريضة (1920x1080) لظهور الشخصيات بجانب بعضها دون تصادم
     const RENDER_W = 1920;
     const RENDER_H = 1080;
     canvas.width = RENDER_W;
@@ -273,7 +271,7 @@
     let exportRecorder = null;
     let exportChunks = [];
     let exportStartTime = 0;
-    let exportDuration = 36;
+    let exportDuration = 56;
     let exportMime = '';
 
     const bgStars = Array.from({ length: 55 }, (_, i) => ({
@@ -290,31 +288,35 @@
         return t * t * (3 - 2 * t);
     }
 
+    // القصة الكاملة بإيقاع مريح وواضح (56 ثانية):
+    // حسن -> عائشة -> فاطمة -> عبدالقادر -> شادي -> مريم -> مرح -> شهناز -> محمد -> عبير
+    // ثم تخرج فاطمة -> ثم تظهر أمل -> ثم يخرج بقية الأولاد ويبقى شادي وأمل
+    // يتفرع من شادي شوشي -> ثم يموت شادي -> ثم تذهب أمل -> ويبقى حسن وعائشة وشوشي
     function createHasanAishaStoryNodes() {
         return [
-            { id: 1, name: "حسن", color: "#38bdf8", spawnTime: 0.5, fate: "alive", eventTime: 36, exitSide: "right", xOffset: -720, parentId: null },
-            { id: 2, name: "عائشة", color: "#f472b6", spawnTime: 1.8, fate: "alive", eventTime: 36, exitSide: "left", xOffset: 720, parentId: null },
-            { id: 3, name: "فاطمة", color: "#60a5fa", spawnTime: 3.5, fate: "exit", eventTime: 14.5, exitSide: "left", xOffset: -540, parentId: 1 },
-            { id: 4, name: "عبدالقادر", color: "#38bdf8", spawnTime: 5.0, fate: "exit", eventTime: 17.5, exitSide: "right", xOffset: -360, parentId: 1 },
-            { id: 5, name: "شادي", color: "#fbbf24", spawnTime: 6.5, fate: "star", eventTime: 29.5, exitSide: "right", xOffset: -180, parentId: 1 },
-            { id: 6, name: "مريم", color: "#c084fc", spawnTime: 8.0, fate: "exit", eventTime: 18.8, exitSide: "left", xOffset: 0, parentId: 2 },
-            { id: 7, name: "مرح", color: "#fb7185", spawnTime: 9.5, fate: "exit", eventTime: 20.0, exitSide: "right", xOffset: 180, parentId: 2 },
-            { id: 8, name: "شهناز", color: "#2dd4bf", spawnTime: 11.0, fate: "exit", eventTime: 21.2, exitSide: "left", xOffset: 360, parentId: 2 },
-            { id: 9, name: "محمد", color: "#60a5fa", spawnTime: 12.5, fate: "exit", eventTime: 22.4, exitSide: "right", xOffset: 540, parentId: 1 },
-            { id: 10, name: "عبير", color: "#34d399", spawnTime: 13.8, fate: "exit", eventTime: 23.6, exitSide: "left", xOffset: -450, parentId: 2 },
-            { id: 11, name: "أمل", color: 15.5, fate: "exit", eventTime: 32.0, exitSide: "right", xOffset: 450, parentId: 2, color: "#a78bfa" },
-            { id: 12, name: "شوشي", color: "#fbbf24", spawnTime: 25.0, fate: "alive", eventTime: 36, exitSide: "right", xOffset: -60, parentId: 5 }
+            { id: 1, name: "حسن", color: "#38bdf8", spawnTime: 0.5, fate: "alive", eventTime: 56, exitSide: "right", xOffset: -740, parentId: null },
+            { id: 2, name: "عائشة", color: "#f472b6", spawnTime: 2.2, fate: "alive", eventTime: 56, exitSide: "left", xOffset: 740, parentId: null },
+            { id: 3, name: "فاطمة", color: "#60a5fa", spawnTime: 4.5, fate: "exit", eventTime: 21.0, exitSide: "left", xOffset: -550, parentId: 1 },
+            { id: 4, name: "عبدالقادر", color: "#38bdf8", spawnTime: 6.5, fate: "exit", eventTime: 26.5, exitSide: "right", xOffset: -370, parentId: 1 },
+            { id: 5, name: "شادي", color: "#fbbf24", spawnTime: 8.5, fate: "star", eventTime: 45.5, exitSide: "right", xOffset: -190, parentId: 1 },
+            { id: 6, name: "مريم", color: "#c084fc", spawnTime: 10.5, fate: "exit", eventTime: 28.5, exitSide: "left", xOffset: -10, parentId: 2 },
+            { id: 7, name: "مرح", color: "#fb7185", spawnTime: 12.5, fate: "exit", eventTime: 30.5, exitSide: "right", xOffset: 170, parentId: 2 },
+            { id: 8, name: "شهناز", color: "#2dd4bf", spawnTime: 14.5, fate: "exit", eventTime: 32.5, exitSide: "left", xOffset: 350, parentId: 2 },
+            { id: 9, name: "محمد", color: "#60a5fa", spawnTime: 16.5, fate: "exit", eventTime: 34.5, exitSide: "right", xOffset: 530, parentId: 1 },
+            { id: 10, name: "عبير", color: "#34d399", spawnTime: 18.5, fate: "exit", eventTime: 36.5, exitSide: "left", xOffset: -460, parentId: 2 },
+            { id: 11, name: "أمل", color: "#a78bfa", spawnTime: 23.0, fate: "exit", eventTime: 49.5, exitSide: "right", xOffset: 440, parentId: 2 },
+            { id: 12, name: "شوشي", color: "#fbbf24", spawnTime: 39.0, fate: "alive", eventTime: 56, exitSide: "right", xOffset: -60, parentId: 5 }
         ];
     }
 
     function normalizeNode(n) {
         if (!n.fate) {
-            if (n.deathTime && n.deathTime < 90) {
+            if (n.deathTime && n.deathTime < 150) {
                 n.fate = "star";
                 n.eventTime = n.deathTime;
             } else {
                 n.fate = "alive";
-                n.eventTime = 36;
+                n.eventTime = 56;
             }
         }
         if (!n.exitSide) n.exitSide = "right";
@@ -337,9 +339,9 @@
         } catch (e) {}
         return [
             {
-                id: 'proj_hasan_aisha_v6',
+                id: 'proj_hasan_aisha_v7',
                 name: 'قصة حسن وعائشة',
-                duration: 36,
+                duration: 56,
                 nodes: createHasanAishaStoryNodes()
             }
         ];
@@ -420,7 +422,7 @@
         const newProj = {
             id: newId,
             name: `مشروع ${projects.length + 1}`,
-            duration: 24,
+            duration: 30,
             nodes: createHasanAishaStoryNodes().slice(0, 3)
         };
         projects.unshift(newProj);
@@ -436,7 +438,7 @@
         if (projects.length <= 1) {
             const only = projects[0];
             only.name = 'قصة حسن وعائشة';
-            only.duration = 36;
+            only.duration = 56;
             only.nodes = createHasanAishaStoryNodes();
             currentTime = 0;
             saveProjects(true);
@@ -450,7 +452,6 @@
         syncProjectUI();
     });
 
-    // حساب موقع كل نقطة على المحور الرأسي بميلان خفيف وتموج سلس دون تداخل
     function getNodeState(node, t, visited = new Set()) {
         if (t < node.spawnTime) return null;
         if (visited.has(node.id)) return null;
@@ -463,7 +464,6 @@
         const activeY = RENDER_H * 0.62;
         const starSkyY = RENDER_H * 0.16 + ((nodeIndex * 42) % 110);
 
-        // إمالة وتموج خفيف جداً ليبقى كل شخص في مساره دون أن يمر فوق الآخرين
         const weaveFreq = 1.15 + ((nodeIndex % 4) * 0.14);
         const weaveAmp = 14 + ((nodeIndex % 3) * 4);
         const weaveX = Math.sin(t * weaveFreq + nodeIndex * 1.4) * weaveAmp;
@@ -478,14 +478,14 @@
             const parent = nodes.find(n => n.id == node.parentId);
             if (parent) {
                 const age = Math.max(0, t - node.spawnTime);
-                const splitEase = smoothstep(0, 1.5, age);
+                const splitEase = smoothstep(0, 1.8, age);
                 const parentState = getNodeState(parent, node.spawnTime, new Set(visited));
                 const startX = parentState ? parentState.x : baseX;
                 x = startX + ((baseX + weaveX) - startX) * splitEase;
             }
         } else {
             const entryAge = Math.max(0, t - node.spawnTime);
-            const entryEase = smoothstep(0, 1.4, entryAge);
+            const entryEase = smoothstep(0, 1.7, entryAge);
             const startY = RENDER_H * 0.98;
             y = startY + (activeY - startY) * entryEase;
         }
@@ -496,14 +496,14 @@
         if (node.fate === 'star' && t >= node.eventTime) {
             isStar = true;
             const deathAge = Math.max(0, t - node.eventTime);
-            starProgress = smoothstep(0, 1.9, deathAge);
+            starProgress = smoothstep(0, 2.2, deathAge);
             y = activeY + (starSkyY - activeY) * starProgress;
             x = x + Math.sin(deathAge * 1.5 + nodeIndex) * 10 * (1 - starProgress * 0.7);
         }
 
         if (node.fate === 'exit' && t >= node.eventTime) {
             const exitAge = Math.max(0, t - node.eventTime);
-            const exitProgress = smoothstep(0, 2.0, exitAge);
+            const exitProgress = smoothstep(0, 2.6, exitAge);
             const targetOutX = node.exitSide === 'left' ? -240 : RENDER_W + 240;
             x = x + (targetOutX - x) * exitProgress;
             y = y - (exitProgress * 90);
@@ -548,7 +548,7 @@
     function drawFallingRope(node, t, ropeColor) {
         if (node.fate !== 'star' || t < node.eventTime) return;
         const fallAge = t - node.eventTime;
-        const fallDuration = 1.65;
+        const fallDuration = 1.75;
         if (fallAge > fallDuration) return;
 
         const releaseState = getNodeState(node, node.eventTime);
@@ -556,7 +556,7 @@
 
         const ropeLen = 280;
         const steps = 24;
-        const gravityDrop = fallAge * fallAge * 580;
+        const gravityDrop = fallAge * fallAge * 560;
         const sway = Math.sin(fallAge * 7 + node.id) * 14 * (1 - fallAge / fallDuration);
         const alpha = Math.max(0, 1 - smoothstep(0.35, fallDuration, fallAge));
 
@@ -596,7 +596,6 @@
         }
     }
 
-    // توزيع ثابت ومستقر للأسماء بدون اهتزاز أو تصادم
     function computeStableLabels(items) {
         ctx.font = "bold 24px system-ui, sans-serif";
         const boxes = items.map(item => {
@@ -664,7 +663,6 @@
         const visibleLabels = [];
 
         nodes.forEach(node => {
-            // شادي وشوشي دائماً بحبل وإضاءة ذهبية
             const isGoldPair = (node.name === "شادي" || node.name === "شوشي");
             const activeColor = isGoldPair ? "#fbbf24" : node.color;
 
@@ -832,7 +830,6 @@
         timeLabel.textContent = `${currentTime.toFixed(1)}s / ${maxDuration.toFixed(1)}s`;
     }
 
-    // تصدير سلس بدون تقطيع عبر حلقة العرض المباشرة
     exportBtn.addEventListener('click', () => {
         if (isExporting) return;
         const proj = getActiveProject();
@@ -1022,7 +1019,7 @@
 
     durationInput.addEventListener('change', (e) => {
         const proj = getActiveProject();
-        proj.duration = Math.max(5, Math.min(120, parseFloat(e.target.value) || 36));
+        proj.duration = Math.max(5, Math.min(180, parseFloat(e.target.value) || 56));
         timeSlider.max = proj.duration;
         if (currentTime > proj.duration) currentTime = proj.duration;
         saveProjects(true);
