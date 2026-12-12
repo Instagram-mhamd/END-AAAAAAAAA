@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>محرر قصص النقاط - حركة سريعة ومنع تداخل الأسماء</title>
+    <title>محرر قصص النقاط - قصة حسن وعائشة</title>
     <style>
         :root {
             --bg: #07090e;
@@ -201,7 +201,7 @@
 <div id="stage-container">
     <div id="top-bar">
         <button class="btn" id="play-btn">▶ تشغيل</button>
-        <span class="time-display" id="time-label">0.0s / 18.0s</span>
+        <span class="time-display" id="time-label">0.0s / 36.0s</span>
         <button class="btn btn-export" id="export-btn">⬇ تصدير HD</button>
     </div>
     <canvas id="canvas"></canvas>
@@ -218,9 +218,9 @@
 
     <div class="controls-row">
         <span>الوقت:</span>
-        <input type="range" id="time-slider" min="0" max="18" step="0.1" value="0">
+        <input type="range" id="time-slider" min="0" max="36" step="0.1" value="0">
         <span>المدة:</span>
-        <input type="number" id="duration-input" value="18" min="5" max="60" style="width:45px; background:#0d111a; color:#fff; border:1px solid #334155; border-radius:5px; padding:3px; text-align:center;">
+        <input type="number" id="duration-input" value="36" min="5" max="120" style="width:48px; background:#0d111a; color:#fff; border:1px solid #334155; border-radius:5px; padding:3px; text-align:center;">
         <button class="btn" id="add-node-btn">+ شخصية</button>
     </div>
 
@@ -235,8 +235,8 @@
 </div>
 
 <script>
-    const STORAGE_KEY = 'dot_story_editor_projects_v3';
-    const ACTIVE_KEY = 'dot_story_editor_active_id_v3';
+    const STORAGE_KEY = 'dot_story_editor_projects_v4';
+    const ACTIVE_KEY = 'dot_story_editor_active_id_v4';
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -266,7 +266,6 @@
     let currentTime = 0;
     let lastTimestamp = 0;
 
-    // نجوم خلفية صغيرة وهادئة تتحرك للأعلى
     const bgStars = Array.from({ length: 55 }, (_, i) => ({
         x: ((i * 197 + 73) % 1000) / 1000 * RENDER_W,
         yBase: ((i * 283 + 41) % 1000) / 1000 * RENDER_H,
@@ -281,53 +280,151 @@
         return t * t * (3 - 2 * t);
     }
 
-    function createDefaultNodes() {
+    function createHasanAishaStoryNodes() {
         return [
             {
                 id: 1,
-                name: "الجد",
+                name: "حسن",
                 color: "#38bdf8",
                 spawnTime: 0.5,
-                fate: "star",       // "alive" = يبقى حياً | "star" = يصعد كنجمة | "exit" = يخرج من الشاشة
-                eventTime: 11.5,
+                fate: "alive",
+                eventTime: 36,
                 exitSide: "right",
-                xOffset: -110,
+                xOffset: -115,
                 parentId: null
             },
             {
                 id: 2,
-                name: "الجدة",
+                name: "عائشة (الجدة)",
                 color: "#f472b6",
-                spawnTime: 2.0,
-                fate: "star",
-                eventTime: 14.5,
+                spawnTime: 1.8,
+                fate: "alive",
+                eventTime: 36,
                 exitSide: "left",
-                xOffset: 110,
+                xOffset: 115,
                 parentId: null
             },
             {
                 id: 3,
-                name: "الابن",
-                color: "#4ade80",
-                spawnTime: 5.5,
-                fate: "alive",
-                eventTime: 15.0,
-                exitSide: "right",
-                xOffset: 0,
+                name: "فاطمة",
+                color: "#fbbf24",
+                spawnTime: 3.5,
+                fate: "exit",
+                eventTime: 14.5,
+                exitSide: "left",
+                xOffset: -95,
                 parentId: 1
+            },
+            {
+                id: 4,
+                name: "عبدالقادر",
+                color: "#60a5fa",
+                spawnTime: 5.0,
+                fate: "exit",
+                eventTime: 17.5,
+                exitSide: "right",
+                xOffset: 85,
+                parentId: 1
+            },
+            {
+                id: 5,
+                name: "شادي",
+                color: "#4ade80",
+                spawnTime: 6.5,
+                fate: "star",
+                eventTime: 29.5,
+                exitSide: "right",
+                xOffset: -30,
+                parentId: 1
+            },
+            {
+                id: 6,
+                name: "مريم",
+                color: "#c084fc",
+                spawnTime: 8.0,
+                fate: "exit",
+                eventTime: 18.8,
+                exitSide: "left",
+                xOffset: 55,
+                parentId: 2
+            },
+            {
+                id: 7,
+                name: "مرح",
+                color: "#fb7185",
+                spawnTime: 9.5,
+                fate: "exit",
+                eventTime: 20.0,
+                exitSide: "right",
+                xOffset: -65,
+                parentId: 2
+            },
+            {
+                id: 8,
+                name: "شهناز",
+                color: "#2dd4bf",
+                spawnTime: 11.0,
+                fate: "exit",
+                eventTime: 21.2,
+                exitSide: "left",
+                xOffset: 40,
+                parentId: 2
+            },
+            {
+                id: 9,
+                name: "محمد",
+                color: "#f97316",
+                spawnTime: 12.5,
+                fate: "exit",
+                eventTime: 22.4,
+                exitSide: "right",
+                xOffset: -45,
+                parentId: 1
+            },
+            {
+                id: 10,
+                name: "عبير",
+                color: "#a3e635",
+                spawnTime: 13.8,
+                fate: "exit",
+                eventTime: 23.6,
+                exitSide: "left",
+                xOffset: 70,
+                parentId: 2
+            },
+            {
+                id: 11,
+                name: "أمل",
+                color: "#facc15",
+                spawnTime: 15.5,
+                fate: "exit",
+                eventTime: 32.0,
+                exitSide: "right",
+                xOffset: 95,
+                parentId: 2
+            },
+            {
+                id: 12,
+                name: "عائشة (بنت شادي)",
+                color: "#34d399",
+                spawnTime: 25.0,
+                fate: "alive",
+                eventTime: 36,
+                exitSide: "right",
+                xOffset: 20,
+                parentId: 5
             }
         ];
     }
 
     function normalizeNode(n) {
-        // توافق مع المشاريع القديمة إن وجدت
         if (!n.fate) {
             if (n.deathTime && n.deathTime < 90) {
                 n.fate = "star";
                 n.eventTime = n.deathTime;
             } else {
                 n.fate = "alive";
-                n.eventTime = 15;
+                n.eventTime = 36;
             }
         }
         if (!n.exitSide) n.exitSide = "right";
@@ -349,10 +446,10 @@
         } catch (e) {}
         return [
             {
-                id: 'proj_' + Date.now(),
-                name: 'رحلة الأجيال',
-                duration: 18,
-                nodes: createDefaultNodes()
+                id: 'proj_hasan_aisha',
+                name: 'قصة حسن وعائشة',
+                duration: 36,
+                nodes: createHasanAishaStoryNodes()
             }
         ];
     }
@@ -432,8 +529,8 @@
         const newProj = {
             id: newId,
             name: `مشروع ${projects.length + 1}`,
-            duration: 18,
-            nodes: createDefaultNodes()
+            duration: 24,
+            nodes: createHasanAishaStoryNodes().slice(0, 3)
         };
         projects.unshift(newProj);
         activeProjectId = newId;
@@ -447,9 +544,9 @@
     deleteProjectBtn.addEventListener('click', () => {
         if (projects.length <= 1) {
             const only = projects[0];
-            only.name = 'مشروع جديد';
-            only.duration = 18;
-            only.nodes = createDefaultNodes();
+            only.name = 'قصة حسن وعائشة';
+            only.duration = 36;
+            only.nodes = createHasanAishaStoryNodes();
             currentTime = 0;
             saveProjects(true);
             syncProjectUI();
@@ -462,7 +559,6 @@
         syncProjectUI();
     });
 
-    // حساب موقع كل نقطة على المحور الرأسي مع حركة ميلان أسرع وتوزيع ذكي يمنع التداخل
     function getNodeState(node, t, visited = new Set()) {
         if (t < node.spawnTime) return null;
         if (visited.has(node.id)) return null;
@@ -473,17 +569,15 @@
         const totalNodes = Math.max(1, nodes.length);
 
         const centerX = RENDER_W * 0.5;
-        const activeY = RENDER_H * 0.62;
-        const starSkyY = RENDER_H * 0.16 + ((nodeIndex * 58) % 165);
+        const activeY = RENDER_H * 0.64;
+        const starSkyY = RENDER_H * 0.15 + ((nodeIndex * 52) % 160);
 
-        // سرعة ميلان وتموج أسرع وأكثر حيوية (مضاعفة التردد والسعة)
-        const weaveFreq = 2.1 + ((nodeIndex % 5) * 0.35);
-        const weaveAmp = 48 + ((nodeIndex % 3) * 14);
+        const weaveFreq = 2.15 + ((nodeIndex % 5) * 0.35);
+        const weaveAmp = 46 + ((nodeIndex % 3) * 14);
         const weaveX = Math.sin(t * weaveFreq + nodeIndex * 1.9) * weaveAmp;
 
-        // توزيع أفقي يضمن تباعد النقاط حتى لو كانت xOffset متشابهة
-        const spreadSlot = (nodeIndex - (totalNodes - 1) / 2) * 95;
-        const baseX = centerX + (node.xOffset * 1.6) + spreadSlot * 0.55;
+        const spreadSlot = (nodeIndex - (totalNodes - 1) / 2) * 55;
+        const baseX = centerX + (node.xOffset * 1.45) + spreadSlot * 0.35;
 
         let x = baseX + weaveX;
         let y = activeY;
@@ -493,8 +587,7 @@
             if (parent) {
                 const age = Math.max(0, t - node.spawnTime);
                 const splitEase = smoothstep(0, 1.3, age);
-                // يتشابك الابن بسرعة مع الحزمة مع الحفاظ على مسافة أمان بصرية
-                const targetX = baseX + Math.sin(t * 2.6 + nodeIndex * 2.1) * 58;
+                const targetX = baseX + Math.sin(t * 2.6 + nodeIndex * 2.1) * 56;
                 const parentState = getNodeState(parent, node.spawnTime, new Set(visited));
                 const startX = parentState ? parentState.x : centerX;
                 x = startX + (targetX - startX) * splitEase;
@@ -508,10 +601,7 @@
 
         let isStar = false;
         let starProgress = 0;
-        let isExited = false;
-        let exitProgress = 0;
 
-        // 1. حالة الصعود كـ نجمة
         if (node.fate === 'star' && t >= node.eventTime) {
             isStar = true;
             const deathAge = Math.max(0, t - node.eventTime);
@@ -520,17 +610,15 @@
             x = x + Math.sin(deathAge * 2.2 + nodeIndex) * 35 * (1 - starProgress * 0.5);
         }
 
-        // 2. حالة الخروج من طرف الشاشة دون موت
         if (node.fate === 'exit' && t >= node.eventTime) {
-            isExited = true;
             const exitAge = Math.max(0, t - node.eventTime);
-            exitProgress = smoothstep(0, 2.2, exitAge);
-            const targetOutX = node.exitSide === 'left' ? -180 : RENDER_W + 180;
+            const exitProgress = smoothstep(0, 2.1, exitAge);
+            const targetOutX = node.exitSide === 'left' ? -220 : RENDER_W + 220;
             x = x + (targetOutX - x) * exitProgress;
-            y = y - (exitProgress * 140); // يميل صعوداً نحو طرف الشاشة بسلاسة
+            y = y - (exitProgress * 130);
         }
 
-        return { x, y, isStar, starProgress, isExited, exitProgress };
+        return { x, y, isStar, starProgress };
     }
 
     function drawStar(cx, cy, spikes, outerRadius, innerRadius, color, alpha) {
@@ -555,46 +643,42 @@
         ctx.restore();
     }
 
-    // خوارزمية منع تداخل الأسماء (Label Collision Avoidance)
     function computeNonOverlappingLabels(items) {
-        ctx.font = "bold 30px system-ui, sans-serif";
+        ctx.font = "bold 28px system-ui, sans-serif";
         const boxes = items.map(item => {
-            const textW = ctx.measureText(item.name).width + 26;
-            const textH = 38;
+            const textW = ctx.measureText(item.name).width + 24;
+            const textH = 34;
             return {
                 ...item,
                 labelX: item.x,
-                labelY: item.y - 34,
+                labelY: item.y - 32,
                 w: textW,
                 h: textH
             };
         });
 
-        // ترتيب من الأعلى للأسفل لمعالجة أي تقارب
         boxes.sort((a, b) => a.labelY - b.labelY);
 
-        for (let iter = 0; iter < 5; iter++) {
+        for (let iter = 0; iter < 6; iter++) {
             for (let i = 0; i < boxes.length; i++) {
                 for (let j = i + 1; j < boxes.length; j++) {
                     const a = boxes[i];
                     const b = boxes[j];
                     const overlapX = Math.abs(a.labelX - b.labelX) < (a.w + b.w) * 0.52;
-                    const overlapY = Math.abs(a.labelY - b.labelY) < (a.h + b.h) * 0.55;
+                    const overlapY = Math.abs(a.labelY - b.labelY) < (a.h + b.h) * 0.56;
                     if (overlapX && overlapY) {
-                        // إزاحة رأسية وأفقية متعاكسة لإبقاء الاسمين مقروئين بوضوح
-                        const pushY = ((a.h + b.h) * 0.55 - Math.abs(a.labelY - b.labelY)) * 0.55 + 4;
+                        const pushY = ((a.h + b.h) * 0.56 - Math.abs(a.labelY - b.labelY)) * 0.58 + 4;
                         a.labelY -= pushY;
                         b.labelY += pushY;
 
                         const dirX = a.labelX <= b.labelX ? -1 : 1;
-                        a.labelX += dirX * 14;
-                        b.labelX -= dirX * 14;
+                        a.labelX += dirX * 15;
+                        b.labelX -= dirX * 15;
                     }
                 }
             }
         }
 
-        // إبقاء الأسماء داخل حدود الشاشة الأفقية
         boxes.forEach(b => {
             const halfW = b.w * 0.5 + 12;
             b.labelX = Math.max(halfW, Math.min(RENDER_W - halfW, b.labelX));
@@ -613,7 +697,6 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, RENDER_W, RENDER_H);
 
-        // 1. خلفية نجوم صغيرة جداً وهادئة تتحرك للأعلى
         bgStars.forEach(s => {
             const sy = ((s.yBase - currentTime * s.speed * 18) % RENDER_H + RENDER_H) % RENDER_H;
             const sx = s.x + Math.sin(currentTime * 0.8 + s.phase) * 10;
@@ -626,12 +709,10 @@
 
         const visibleLabels = [];
 
-        // 2. رسم الخيوط الصاعدة والنقاط
         nodes.forEach(node => {
             const currentState = getNodeState(node, currentTime);
             if (!currentState) return;
 
-            // الذيل ينقطع فقط إذا تحول لنجمة؛ أما إذا بقي حياً أو خرج من الشاشة فيستمر ذيله بسلاسة
             const trailDuration = 3.2;
             const trailEndT = (node.fate === 'star')
                 ? Math.min(currentTime, node.eventTime)
@@ -683,15 +764,14 @@
                 }
             }
 
-            // رسم النقطة أو النجمة
             if (!currentState.isStar) {
-                if (currentState.x > -60 && currentState.x < RENDER_W + 60) {
+                if (currentState.x > -50 && currentState.x < RENDER_W + 50) {
                     ctx.save();
                     ctx.beginPath();
-                    ctx.arc(currentState.x, currentState.y, 15, 0, Math.PI * 2);
+                    ctx.arc(currentState.x, currentState.y, 14, 0, Math.PI * 2);
                     ctx.fillStyle = "#ffffff";
                     ctx.shadowColor = node.color;
-                    ctx.shadowBlur = 32;
+                    ctx.shadowBlur = 30;
                     ctx.fill();
                     ctx.restore();
 
@@ -730,10 +810,9 @@
             }
         });
 
-        // 3. رسم الأسماء بعد توزيعها ومنع تداخلها مع خط ربط خفيف إذا أُزيح الاسم
         const resolvedLabels = computeNonOverlappingLabels(visibleLabels);
         resolvedLabels.forEach(item => {
-            const dist = Math.hypot(item.labelX - item.x, item.labelY - (item.y - 34));
+            const dist = Math.hypot(item.labelX - item.x, item.labelY - (item.y - 32));
             if (dist > 18) {
                 ctx.save();
                 ctx.strokeStyle = item.color + "55";
@@ -745,20 +824,19 @@
                 ctx.restore();
             }
 
-            // خلفية شفافة ناعمة خلف الاسم لزيادة الوضوح فوق الخيوط
             ctx.save();
-            ctx.font = "bold 30px system-ui, sans-serif";
+            ctx.font = "bold 28px system-ui, sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
 
             const pillW = item.w - 10;
-            const pillH = 36;
-            ctx.fillStyle = "rgba(7, 11, 20, 0.68)";
+            const pillH = 34;
+            ctx.fillStyle = "rgba(7, 11, 20, 0.72)";
             ctx.beginPath();
             ctx.roundRect(item.labelX - pillW / 2, item.labelY - pillH / 2, pillW, pillH, 10);
             ctx.fill();
 
-            ctx.fillStyle = item.isStar ? "rgba(255, 255, 255, 0.85)" : "#ffffff";
+            ctx.fillStyle = item.isStar ? "rgba(255, 255, 255, 0.88)" : "#ffffff";
             ctx.fillText(item.name, item.labelX, item.labelY);
             ctx.restore();
         });
@@ -881,7 +959,7 @@
                 <div class="card-header">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <input type="color" value="${node.color}" onchange="updateNode(${index}, 'color', this.value)" style="width:24px; height:24px; border:none; background:none; cursor:pointer;">
-                        <input type="text" value="${node.name}" oninput="updateNode(${index}, 'name', this.value)" style="background:#0d111a; border:1px solid #334155; color:#fff; font-weight:bold; padding:4px 8px; border-radius:6px; width:110px;">
+                        <input type="text" value="${node.name}" oninput="updateNode(${index}, 'name', this.value)" style="background:#0d111a; border:1px solid #334155; color:#fff; font-weight:bold; padding:4px 8px; border-radius:6px; width:130px;">
                     </div>
                     <button class="btn btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteNode(${index})">حذف</button>
                 </div>
@@ -962,11 +1040,11 @@
         const colors = ["#fbbf24", "#a78bfa", "#34d399", "#fb7185", "#60a5fa"];
         proj.nodes.push({
             id: Date.now(),
-            name: "ابن",
+            name: "شخصية جديدة",
             color: colors[proj.nodes.length % colors.length],
             spawnTime: parseFloat(currentTime.toFixed(1)),
             fate: "alive",
-            eventTime: 15.0,
+            eventTime: proj.duration,
             exitSide: "right",
             xOffset: ((Math.random() * 160 - 80) | 0),
             parentId: proj.nodes.length > 0 ? proj.nodes[0].id : null
@@ -990,7 +1068,7 @@
 
     durationInput.addEventListener('change', (e) => {
         const proj = getActiveProject();
-        proj.duration = Math.max(5, Math.min(60, parseFloat(e.target.value) || 18));
+        proj.duration = Math.max(5, Math.min(120, parseFloat(e.target.value) || 36));
         timeSlider.max = proj.duration;
         if (currentTime > proj.duration) currentTime = proj.duration;
         saveProjects(true);
